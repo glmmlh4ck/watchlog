@@ -159,9 +159,9 @@ select.addbtn{text-align:center;appearance:none;-webkit-appearance:none;cursor:p
 .seasonrow{display:flex;gap:10px;align-items:center;margin-top:10px}
 .seasonrow .season{margin-top:0;flex:1}
 .posters{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-height:60vh;overflow-y:auto;margin-top:14px}
-.posters button{padding:0;border:3px solid transparent;border-radius:14px;overflow:hidden;background:none}
+.posters button{padding:0;border:3px solid transparent;border-radius:14px;overflow:hidden;background:#222;height:158px;width:100%}
 .posters button.on{border-color:var(--green)}
-.posters img{width:100%;aspect-ratio:2/3;object-fit:cover;display:block}
+.posters img{width:100%!important;height:100%!important;aspect-ratio:auto;object-fit:cover;display:block;border-radius:11px}
 </style>
 </head>
 <body>
@@ -429,7 +429,7 @@ document.onclick=e=>{
     $('#dateask').innerHTML=`<div class="toast">✓ Apuntada${date?' el '+date.split('-').reverse().join('/'):' sin fecha'}${mode=='again'?' otra vez':''}.</div>`;
     setTimeout(()=>{if($('#dateask .toast'))$('#dateask').innerHTML=''},2500)}}
   else if(d.posters){const id=d.posters,cur=(db.items[id]||found[id])?.p;
-      $('#dateask').innerHTML=`<div class="modal"><div class="sheet"><b>Elige portada</b><div class="posters">${posterOpts.map(p=>`<button data-pickposter="${p.file_path}" data-id="${id}" class="${p.file_path==cur?'on':''}"><img src="https://image.tmdb.org/t/p/w185${p.file_path}" alt=""></button>`).join('')}</div><div class="row"><button data-canceldate="1">Cerrar</button></div></div></div>`}
+      $('#dateask').innerHTML=`<div class="modal"><div class="sheet"><b>Elige portada</b><div class="posters">${posterOpts.slice(0,30).map(p=>`<button data-pickposter="${p.file_path}" data-id="${id}" class="${p.file_path==cur?'on':''}"><img src="https://image.tmdb.org/t/p/w342${p.file_path}" alt=""></button>`).join('')}</div><div class="row"><button data-canceldate="1">Cerrar</button></div></div></div>`}
     else if(d.pickposter){const id=d.id;if(db.items[id])db.items[id].p=d.pickposter;if(found[id])found[id].p=d.pickposter;save();
       $('#dateask').innerHTML='<div class="toast">✓ Portada cambiada.</div>';
       setTimeout(()=>{if($('#dateask .toast'))$('#dateask').innerHTML=''},2000)}

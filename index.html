@@ -212,9 +212,9 @@ const views={
   biblio(){const groups={},last=id=>Object.entries(db.seen).filter(([k])=>k.split('_')[0]==id).flatMap(a=>a[1]).sort().pop();
     for(const i of Object.values(db.items)){const d=last(i.id),vista=i.shelf?i.shelf=='vistas':!!d;if(vista!=(shelf=='vistas'))continue;
       const dates=vista&&(db.seen[i.id]||[]).length?db.seen[i.id]:[d||''];
-      for(const dd of dates){const y=(dd?dd.slice(0,4):i.y)||'Sin año',m=dd?+dd.slice(5,7):0;
+      for(const dd of dates){const y=dd?dd.slice(0,4):(vista?'Sin fecha':i.y||'Sin año'),m=dd?+dd.slice(5,7):0;
         ((groups[y]??={})[m]??=[]).push({i,d:dd})}}
-    app.innerHTML='<h1>Biblioteca</h1>'+pills('shelf',[['vistas','Vistas'],['porver','Deseadas']],shelf)+(Object.keys(groups).sort().reverse().map(y=>`<h3>${y}</h3>`+
+    app.innerHTML='<h1>Biblioteca</h1>'+pills('shelf',[['vistas','Vistas'],['porver','Deseadas']],shelf)+(Object.keys(groups).sort((a,b)=>(a=='Sin fecha')-(b=='Sin fecha')||b.localeCompare(a)).map(y=>`<h3>${y}</h3>`+
       rowCards(Object.keys(groups[y]).map(Number).sort((a,b)=>a-b).flatMap(m=>groups[y][m].sort((a,b)=>a.d.localeCompare(b.d))))).join('')||'<p>Aún no hay nada aquí. Pulsa + para añadir.</p>')},
   async proximos(){app.innerHTML='<h1>Próximos estrenos</h1><p>Cargando…</p>';
     try{const out=[];for(const i of Object.values(db.items).filter(i=>i.type=='tv')){const n=(await api('/tv/'+i.tid)).next_episode_to_air;if(n)out.push({i,n})}

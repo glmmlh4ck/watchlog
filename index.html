@@ -133,6 +133,9 @@ select.addbtn{text-align:center;appearance:none;-webkit-appearance:none;cursor:p
 .puntuar{text-align:center;letter-spacing:3px;color:var(--muted);font-weight:700;margin:6px 0}
 .bigrate{text-align:center;font-size:40px;font-weight:900;color:#facc15;margin:4px 0 16px}
 .clearrate{display:block;margin:18px auto 4px;background:none;border:0;color:#f87171;font-weight:700;font-size:17px;cursor:pointer}
+.rategrid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:6px 0 4px}
+.rategrid button{padding:16px 0;border-radius:16px;font-size:19px;font-weight:800}
+.rategrid button.on{background:#facc15;color:#17122b;border-color:#facc15}
 </style>
 </head>
 <body>
@@ -188,8 +191,12 @@ const views={
       document.querySelectorAll('[data-f]').forEach(e=>e.onchange=()=>{f[e.dataset.f]=e.value;views.buscar()});
       $('#q').onchange=()=>run();run();scrollTo(0,y)}catch(x){$('#res').textContent=x.message}},
   biblio(){const groups={},last=id=>Object.entries(db.seen).filter(([k])=>k.split('_')[0]==id).flatMap(a=>a[1]).sort().pop();
-    for(const i of Object.values(db.items)){const d=last(i.id),vista=i.shelf?i.shelf=='vistas':!!d;if(vista!=(shelf=='vistas'))continue;(groups[(d?d.slice(0,4):i.y)||'Sin año']??=[]).push(i)}
-    app.innerHTML='<h1>Biblioteca</h1>'+pills('shelf',[['vistas','Vistas'],['porver','Deseadas']],shelf)+(Object.keys(groups).sort().reverse().map(y=>`<h3>${y}</h3>${cards(groups[y])}`).join('')||'<p>Aún no hay nada aquí. Pulsa + para añadir.</p>')},
+    for(const i of Object.values(db.items)){const d=last(i.id),vista=i.shelf?i.shelf=='vistas':!!d;if(vista!=(shelf=='vistas'))continue;
+      const y=(d?d.slice(0,4):i.y)||'Sin año',m=d?+d.slice(5,7):0;
+      ((groups[y]??={})[m]??=[]).push({i,d:d||''})}
+    const meses=['','Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+    app.innerHTML='<h1>Biblioteca</h1>'+pills('shelf',[['vistas','Vistas'],['porver','Deseadas']],shelf)+(Object.keys(groups).sort().reverse().map(y=>`<h3>${y}</h3>`+
+      Object.keys(groups[y]).map(Number).sort((a,b)=>a-b).map(m=>`${m?`<h4>${meses[m]}</h4>`:''}${cards(groups[y][m].sort((a,b)=>a.d.localeCompare(b.d)).map(x=>x.i))}`).join('')).join('')||'<p>Aún no hay nada aquí. Pulsa + para añadir.</p>')},
   async proximos(){app.innerHTML='<h1>Próximos estrenos</h1><p>Cargando…</p>';
     try{const out=[];for(const i of Object.values(db.items).filter(i=>i.type=='tv')){const n=(await api('/tv/'+i.tid)).next_episode_to_air;if(n)out.push({i,n})}
     if(tab!='proximos')return;
@@ -295,17 +302,17 @@ async function actor(pid,from){
 let pending=null,pickYear=new Date().getFullYear();
 const seenTitle=id=>!!db.items[id]&&(db.items[id].cine||db.items[id].shelf=='vistas'||Object.keys(db.seen).some(k=>k.split('_')[0]==id));
 const starBtn=id=>seenTitle(id)?`<button class="starbtn" data-star="${id}" aria-label="Puntuar">★${db.items[id]?.rating?`<small>${db.items[id].rating}/10</small>`:''}</button>`:'';
-const rateOptions=cur=>`<option value="">Sin nota</option>`+Array.from({length:10},(_,n)=>10-n).map(n=>`<option value="${n}" ${cur==n?'selected':''}>★ ${n}/10</option>`).join('');
+const rateGrid=(id,cur)=>`<div class="rategrid">${Array.from({length:10},(_,n)=>n+1).map(n=>`<button data-ratenum="${n}" data-id="${id}" class="${cur==n?'on':''}" aria-label="Poner un ${n}">${n}</button>`).join('')}</div>`;
 function openRate(id){const box=$('#ratesheet');if(!box)return;const it=db.items[id]||{};
   box.innerHTML=`<div class="modal"><div class="sheet"><div class="row2"><span></span><button class="closebtn" data-closerate="1" aria-label="Cerrar">✕</button></div>
   <p class="puntuar">PUNTUAR</p><div class="bigrate" id="bigrate">${it.rating?it.rating+'/10':'Sin nota'}</div>
-  <label>Tu nota<select id="ratesel" data-id="${id}">${rateOptions(it.rating||0)}</select></label>
+  ${rateGrid(id,it.rating||0)}
   <button class="clearrate" data-clearrate="${id}">Quitar puntuación</button></div></div>`}
 function openDayCard(k){const box=$('#pick');if(!box)return;const [id,s,e]=k.split('_'),it=db.items[id]||{};
   
   box.innerHTML=`<div class="modal"><div class="sheet"><div class="row2"><h2>${esc(it.n)}</h2><button class="closebtn" data-closeday="1" aria-label="Cerrar">✕</button></div>
   <p class="muted">${s?`Serie · T${s} E${e}`:it.type=='tv'?'Serie':'Película'} · ${sel.split('-').reverse().join('/')}</p>
-  <label>Tu nota<select id="dayratesel" data-id="${id}">${rateOptions(it.rating||0)}</select></label>
+  <h3>Tu nota</h3>${rateGrid(id,it.rating||0)}
   <button class="danger" data-del="${k}">Quitar este visionado</button></div></div>`}
 function openPick(){const box=$('#pick');if(!box)return;pickYear=month.getFullYear();
   const names=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
@@ -362,10 +369,15 @@ document.onclick=e=>{
     else if(d.see){const id=d.id||d.see;db.items[id]??=found[id];const adding=!(db.seen[d.see]||[]).includes(when);toggle(d.see);
     if(d.final){db.items[id].finalDates??=[];db.items[id].finalDates=adding?[...new Set([...db.items[id].finalDates,when])]:db.items[id].finalDates.filter(x=>x!=when);save()}
     open(id,d.s?+d.s:undefined,d.s?'episodios':'info',true)}
+  else if(d.ratenum){const it=db.items[d.id];
+    if(it&&seenTitle(d.id)){it.rating=+d.ratenum;save();
+      document.querySelectorAll('[data-ratenum]').forEach(b=>b.classList.toggle('on',+b.dataset.ratenum==it.rating));
+      const br=$('#bigrate');if(br)br.textContent=it.rating+'/10';
+      const sb=$('.starbtn');if(sb)sb.innerHTML='★'+`<small>${it.rating}/10</small>`}}
   else if(d.star)openRate(d.star);
   else if(d.closerate){const b=$('#ratesheet');if(b)b.innerHTML=''}
   else if(d.clearrate){const it=db.items[d.clearrate];if(it){delete it.rating;save();
-    const s=$('#ratesel');if(s)s.value='';const br=$('#bigrate');if(br)br.textContent='Sin nota';
+    document.querySelectorAll('[data-ratenum]').forEach(b=>b.classList.remove('on'));const br=$('#bigrate');if(br)br.textContent='Sin nota';
     const sb=$('.starbtn');if(sb)sb.innerHTML='★'}}
   else if(d.daycard)openDayCard(d.daycard);
   else if(d.pickmonth)openPick();

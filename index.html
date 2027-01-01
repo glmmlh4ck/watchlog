@@ -275,7 +275,7 @@ let pending=null,pickYear=new Date().getFullYear();
 function openPick(){const box=$('#pick');if(!box)return;pickYear=month.getFullYear();
   const names=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
   box.innerHTML=`<div class="modal" data-closepick="1"><div class="sheet"><div class="row2"><h2>Elegir mes</h2><button class="closebtn" data-closepick="1" aria-label="Cerrar">✕</button></div>
-  <label>Año<select id="pickyear">${Array.from({length:51},(_,n)=>2040-n).map(y=>`<option value="${y}" ${y==pickYear?'selected':''}>${y}</option>`).join('')}</select></label>
+  <label>Año<select id="pickyear">${Array.from({length:new Date().getFullYear()+2-1990},(_,n)=>new Date().getFullYear()+1-n).map(y=>`<option value="${y}" ${y==pickYear?'selected':''}>${y}</option>`).join('')}</select></label>
   <div class="months">${names.map((n,m)=>`<button data-monthjump="${m}" class="${pickYear==month.getFullYear()&&m==month.getMonth()?'on':''}">${n}</button>`).join('')}</div></div></div>`;
   $('#pickyear').onchange=e=>{pickYear=+e.target.value;
     document.querySelectorAll('[data-monthjump]').forEach(b=>b.classList.toggle('on',pickYear==month.getFullYear()&&+b.dataset.monthjump==month.getMonth()))}}

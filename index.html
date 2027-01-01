@@ -69,9 +69,9 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
 .chip{flex:none;padding:9px 16px;font-weight:600}
 .chip.on{background:var(--green);color:#fff;border-color:transparent}
-.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px;margin-bottom:16px}
-.fgrid label{font-weight:700;display:grid;gap:6px}
-.fgrid select{width:100%;padding:12px 14px;border-radius:16px}
+.fgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 6px;margin-bottom:16px}
+.fgrid label{font-weight:700;font-size:13px;display:grid;gap:6px;min-width:0}
+.fgrid select{width:100%;min-width:0;padding:11px 6px;border-radius:14px;font-size:14px;text-overflow:ellipsis}
 .poster{position:relative;display:block}
 .rate{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.8);color:#fff;padding:3px 8px;border-radius:8px;font-weight:800;font-size:13px}
 select.addbtn{text-align:center;appearance:none;-webkit-appearance:none;cursor:pointer}
@@ -117,7 +117,7 @@ const views={
     try{const [g,pv]=await Promise.all([api(`/genre/${t}/list`),api(`/watch/providers/${t}`,{watch_region:'ES'})]);
       const provs=pv.results.sort((a,b)=>(a.display_priority??99)-(b.display_priority??99)).slice(0,14);
       const row=(label,key,opts)=>`<label>${label}<select data-f="${key}">${opts.map(([v,n])=>`<option value="${v}" ${String(f[key])==String(v)?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`;
-      $('#fil').innerHTML='<div class="fgrid">'+row('Ordenar','sort',[['popular','Popular'],['nuevo','Nuevo'],['nota','Mejor valoradas'],['az','A-Z']])
+      $('#fil').innerHTML='<div class="fgrid">'+row('Ordenar','sort',[['popular','Popular'],['nuevo','Nuevo'],['nota','Mejor nota'],['az','A-Z']])
         +row('Género','genre',[['','Todos'],...g.genres.map(x=>[x.id,x.name])])
         +row('Plataforma','provider',[['','Todas'],...provs.map(x=>[x.provider_id,x.provider_name.replace('Amazon Prime Video','Prime Video').replace('Disney Plus','Disney+')])])
         +row('Año','year',[['','Todos'],...Array.from({length:60},(_,n)=>{const Y=new Date().getFullYear()-n;return[Y,Y]})])+'</div>';

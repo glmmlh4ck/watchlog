@@ -296,6 +296,7 @@ document.onclick=e=>{
     const s=$('#addsel');if(s){s.options[0].textContent=db.items[id].cine?'✓ Vista en el cine 🍿':'✓ Vista';
       if(!s.querySelector('[value=quitar]'))s.add(new Option('Quitar de la biblioteca','quitar'))}
     if(!$('#againbtn'))$('#dateask').insertAdjacentHTML('afterend',`<button class="again" id="againbtn" data-again="${id}">↻ Vista otra vez</button>`);
+    if(!$('.myrate'))$('#againbtn').insertAdjacentHTML('afterend',`<div class="myrate"><b>Tu nota</b><div class="stars">${Array.from({length:10},(_,n)=>n+1).map(n=>`<button data-rate="${n}" data-id="${id}" class="${(db.items[id]?.rating||0)>=n?'on':''}" aria-label="Poner un ${n}">★</button>`).join('')}</div><small id="ratelabel">${db.items[id]?.rating?db.items[id].rating+'/10':'Sin nota'}</small></div>`);
     $('#dateask').innerHTML=`<div class="toast">✓ Apuntada el ${date.split('-').reverse().join('/')}${mode=='again'?' otra vez':''}.</div>`;
     setTimeout(()=>{if($('#dateask .toast'))$('#dateask').innerHTML=''},2500)}
   else if(d.actor)actor(d.actor,d.from);

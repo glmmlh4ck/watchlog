@@ -141,6 +141,13 @@ select.addbtn{text-align:center;appearance:none;-webkit-appearance:none;cursor:p
 .datemodes button.on{background:var(--green);color:#fff;border-color:transparent}
 #datefields input,#datefields select{width:100%;padding:16px;border-radius:16px;text-align:center}
 #datefields p{color:var(--muted);text-align:center;margin:8px 0}
+*{box-sizing:border-box}
+.sheet{max-width:100%;overflow:hidden}
+.datemodes button{min-width:0}
+#datefields input,#datefields select{max-width:100%}
+.cinetoggle{width:100%;padding:15px;border-radius:16px;font-weight:800;margin-top:12px}
+.cinetoggle.on{background:#8b5cf6;color:#fff;border-color:#8b5cf6}
+.seencount{color:var(--muted);font-weight:700;margin:12px 2px 0}
 </style>
 </head>
 <body>
@@ -217,7 +224,7 @@ const views={
       const cineDay=l.some(k=>isCine(k,f)),finalDay=l.some(k=>isFinal(k,f));
       h+=`<button class="day ${f==sel?'sel':''} ${cineDay?'cineday':''} ${finalDay?'finalday':''}" data-day="${f}" >${d}${i?`<img src="${poster(i.p)}" alt="${esc(i.n)}">`:''}${l.length>1?`<small>+${l.length-1}</small>`:''}</button>`}
     const list=(by[sel]||[]).map(k=>{const [id,s,e]=k.split('_'),it=db.items[id]||{},cine=isCine(k,sel),fin=isFinal(k,sel);
-      const sub=[s?`Serie · T${s} E${e}`:it.type=='tv'?'Serie':'Película',cine?'🍿 En el cine':'',fin?'🏁 Último episodio':'',it.rating?`★ Tu nota ${it.rating}/10`:''].filter(Boolean).join(' · ');
+      const sub=[s?`Serie · T${s} E${e}`:it.type=='tv'?'Serie':'Película',cine?'🍿 En el cine':'',fin?'🏁 Último episodio':'',it.rating?`★ Tu nota ${it.rating}/10`:'',seenCount(id)>1?`👁 ${seenCount(id)} veces`:''].filter(Boolean).join(' · ');
       return `<div class="watchcard ${cine?'hl-cine':''} ${fin?'hl-final':''}"><button class="watchmain" data-daycard="${k}">${it.p?`<img src="${poster(it.p)}" alt="">`:''}<span><b>${esc(it.n)}</b><small>${sub}</small></span></button></div>`}).join('');
     app.innerHTML=`<h1>Diario</h1><div class="calhead"><button class="arrowbtn" data-month="-1" aria-label="Mes anterior">‹</button><button class="monthtitle" data-pickmonth="1">${month.toLocaleDateString('es-ES',{month:'long',year:'numeric'})} ▾</button><button class="arrowbtn" data-month="1" aria-label="Mes siguiente">›</button></div><div id="pick"></div><div class="cal">${h}</div><h2>${sel.split('-').reverse().join('/')}</h2>${list||'<p>Nada apuntado este día.</p>'}<button class="regbtn" data-log="1">+ Registrar visionado el ${sel.split('-').reverse().join('/')}</button>`},
   perfil(){const all=Object.entries(db.seen),ep=all.filter(([k])=>k.includes('_')).length;
@@ -275,7 +282,7 @@ async function open(id,season,dt='info',keep=false){
     }else{
       const cast=(t.credits?.cast||[]).slice(0,12);
       h+=`<div class="hero"><img src="${t.backdrop_path?`https://image.tmdb.org/t/p/w780${t.backdrop_path}`:poster(i.p)}" alt=""><div class="shade"></div><div class="meta"><div class="head"><h1>${esc(i.n)}</h1>${t.vote_average?`<span class="badge">★ ${t.vote_average.toFixed(1)}</span>`:''}</div><small>${esc(meta)}${genres?' · '+esc(genres):''}</small></div></div>
-      <div class="addrow"><select id="addsel" class="main addbtn" data-addsel="${id}" aria-label="Añadir a una lista"><option value="">${db.items[id]?.cine?'✓ Vista en el cine 🍿':db.items[id]?'✓ '+((db.items[id].shelf||(Object.keys(db.seen).some(k=>k.split('_')[0]==id)?'vistas':'deseadas'))=='vistas'?'Vista':'Deseada'):'+ Añadir'}</option><option value="vistas">Vista</option>${i.type=='movie'?'<option value="cine">Vista en el cine 🍿</option>':''}<option value="deseadas">Deseadas</option>${db.items[id]?'<option value="quitar">Quitar de la biblioteca</option>':''}</select>${starBtn(id)}</div><div id="dateask"></div><div id="ratesheet"></div>${db.items[id]&&(db.items[id].cine||db.items[id].shelf=='vistas'||Object.keys(db.seen).some(k=>k.split('_')[0]==id))?`<button class="again" id="againbtn" data-again="${id}">↻ Vista otra vez</button>`:''}
+      <div class="addrow"><select id="addsel" class="main addbtn" data-addsel="${id}" aria-label="Añadir a una lista"><option value="">${db.items[id]?.cine?'✓ Vista en el cine 🍿':db.items[id]?'✓ '+((db.items[id].shelf||(Object.keys(db.seen).some(k=>k.split('_')[0]==id)?'vistas':'deseadas'))=='vistas'?'Vista':'Deseada'):'+ Añadir'}</option><option value="vistas">Vista</option>${i.type=='movie'?'<option value="cine">Vista en el cine 🍿</option>':''}<option value="deseadas">Deseadas</option>${db.items[id]?'<option value="quitar">Quitar de la biblioteca</option>':''}</select>${starBtn(id)}</div><div id="dateask"></div><div id="ratesheet"></div>${db.items[id]&&(db.items[id].cine||db.items[id].shelf=='vistas'||Object.keys(db.seen).some(k=>k.split('_')[0]==id))?`<button class="again" id="againbtn" data-again="${id}">↻ Vista otra vez</button><p class="seencount" id="seencount">${seenLabel(id)}</p>`:''}
             <p class="overview">${esc(t.overview||'Sin descripción disponible.')}</p>
       <div id="prov"></div>
       ${cast.length?`<h2>Reparto</h2><div class="cast">${cast.map(c=>`<button data-actor="${c.id}" data-from="${id}"><img src="${c.profile_path?`https://image.tmdb.org/t/p/w185${c.profile_path}`:poster(null)}" alt=""><b>${esc(c.name)}</b><br><small>${esc(c.character||'')}</small></button>`).join('')}</div>`:''}`;
@@ -305,6 +312,8 @@ async function actor(pid,from){
   }catch(x){app.innerHTML=`<button class="backbtn" data-open="${from}">← Volver</button><p>${esc(x.message)}</p>`}
 }
 let pending=null,pickYear=new Date().getFullYear();
+const seenCount=id=>(db.seen[id]||[]).length;
+const seenLabel=id=>{const n=seenCount(id);return n?`👁 Vista ${n} ${n==1?'vez':'veces'}`:''};
 const seenTitle=id=>!!db.items[id]&&(db.items[id].cine||db.items[id].shelf=='vistas'||Object.keys(db.seen).some(k=>k.split('_')[0]==id));
 const starBtn=id=>seenTitle(id)?`<button class="starbtn" data-star="${id}" aria-label="Puntuar">★${db.items[id]?.rating?`<small>${db.items[id].rating}/10</small>`:''}</button>`:'';
 const rateGrid=(id,cur)=>`<div class="rategrid">${Array.from({length:10},(_,n)=>n+1).map(n=>`<button data-ratenum="${n}" data-id="${id}" class="${cur==n?'on':''}" aria-label="Poner un ${n}">${n}</button>`).join('')}</div>`;
@@ -326,16 +335,17 @@ function openPick(){const box=$('#pick');if(!box)return;pickYear=month.getFullYe
   <div class="months">${names.map((n,m)=>`<button data-monthjump="${m}" class="${pickYear==month.getFullYear()&&m==month.getMonth()?'on':''}">${n}</button>`).join('')}</div></div></div>`;
   $('#pickyear').onchange=e=>{pickYear=+e.target.value;
     document.querySelectorAll('[data-monthjump]').forEach(b=>b.classList.toggle('on',pickYear==month.getFullYear()&&+b.dataset.monthjump==month.getMonth()))}}
-let datemode='exacta';
+let datemode='exacta',cineAgain=false;
 function dateFields(){const now=new Date(),y=now.getFullYear();
   if(datemode=='mes')return `<input id="askmonth" type="month" value="${iso(now).slice(0,7)}" max="${iso(now).slice(0,7)}">`;
   if(datemode=='ano')return `<select id="askyear">${Array.from({length:y+2-1990},(_,n)=>y+1-n).map(a=>`<option ${a==y?'selected':''}>${a}</option>`).join('')}</select>`;
   if(datemode=='nose')return `<p>Sin fecha, no pasa nada.</p>`;
   return `<input id="askdate" type="date" value="${iso(now)}" max="${iso(now)}">`}
-function askDate(id,mode,v,rating){pending={id,mode,v,rating};datemode='exacta';const box=$('#dateask');if(!box)return;
+function askDate(id,mode,v,rating){pending={id,mode,v,rating};datemode='exacta';cineAgain=false;const box=$('#dateask');if(!box)return;
   box.innerHTML=`<div class="modal"><div class="sheet"><b>¿Cuándo la viste?</b>
   <div class="datemodes">${[['exacta','Fecha'],['mes','Mes y año'],['ano','Año'],['nose','No lo sé']].map(([m,l])=>`<button data-datemode="${m}" class="${m==datemode?'on':''}">${l}</button>`).join('')}</div>
   <div id="datefields">${dateFields()}</div>
+  ${mode=='again'&&(db.items[id]?.type||found[id]?.type)=='movie'?`<button class="cinetoggle" data-cineagain="1">🍿 ¿Fue en el cine?</button>`:''}
   <div class="row"><button class="main" data-savedate="1">Guardar</button><button data-canceldate="1">Cancelar</button></div></div></div>`}
 document.onchange=e=>{
   if(e.target.id=='ratesel'||e.target.id=='dayratesel'){const it=db.items[e.target.dataset.id];
@@ -362,6 +372,8 @@ document.onclick=e=>{
       document.querySelectorAll('[data-rate]').forEach(b=>b.classList.toggle('on',db.items[id].rating>=+b.dataset.rate));
       $('#ratelabel').textContent=db.items[id].rating?db.items[id].rating+'/10':'Sin nota'}}
   else if(d.again)askDate(d.again,'again');
+  else if(d.cineagain){cineAgain=!cineAgain;const b=document.querySelector('[data-cineagain]');
+    if(b){b.classList.toggle('on',cineAgain);b.textContent=cineAgain?'🍿 Sí, en el cine':'🍿 ¿Fue en el cine?'}}
   else if(d.datemode){datemode=d.datemode;
     document.querySelectorAll('[data-datemode]').forEach(b=>b.classList.toggle('on',b.dataset.datemode==datemode));
     const f=$('#datefields');if(f)f.innerHTML=dateFields()}
@@ -372,12 +384,15 @@ document.onclick=e=>{
     db.items[id]??=found[id];
     if(mode=='add'){db.items[id].shelf='vistas';db.items[id].cine=v=='cine';
       if(v=='cine'){db.items[id].cineDates??=[];if(!db.items[id].cineDates.includes(date))db.items[id].cineDates.push(date)}else db.items[id].cineDates=[]}
+    if(mode=='again'&&cineAgain){db.items[id].cine=true;db.items[id].cineDates??=[];
+      if(date&&!db.items[id].cineDates.includes(date))db.items[id].cineDates.push(date)}
     if(rating)db.items[id].rating=rating;
     db.seen[id]??=[];if(mode=='again'||!db.seen[id].includes(date))db.seen[id].push(date);
     save();
     const s=$('#addsel');if(s){s.options[0].textContent=db.items[id].cine?'✓ Vista en el cine 🍿':'✓ Vista';
       if(!s.querySelector('[value=quitar]'))s.add(new Option('Quitar de la biblioteca','quitar'))}
-    if(!$('#againbtn'))$('#dateask').insertAdjacentHTML('afterend',`<button class="again" id="againbtn" data-again="${id}">↻ Vista otra vez</button>`);
+    if(!$('#againbtn'))$('#dateask').insertAdjacentHTML('afterend',`<button class="again" id="againbtn" data-again="${id}">↻ Vista otra vez</button><p class="seencount" id="seencount"></p>`);
+    const sc=$('#seencount');if(sc)sc.textContent=seenLabel(id);
     if(!$('.starbtn'))$('#addsel').insertAdjacentHTML('afterend',starBtn(id));
     $('#dateask').innerHTML=`<div class="toast">✓ Apuntada${date?' el '+date.split('-').reverse().join('/'):' sin fecha'}${mode=='again'?' otra vez':''}.</div>`;
     setTimeout(()=>{if($('#dateask .toast'))$('#dateask').innerHTML=''},2500)}

@@ -269,7 +269,7 @@ async function providers(i){try{const r=(await api(`/${i.type}/${i.tid}/watch/pr
 function toggle(k){const d=db.seen[k]||[];db.seen[k]=d.includes(when)?d.filter(x=>x!=when):[...d,when];if(!db.seen[k].length)delete db.seen[k];save()}
 async function open(id,season,dt='info',keep=false){
   const i=db.items[id]||found[id],y=keep?scrollY:0;tab='ficha';if(!keep)pushNav({v:'ficha',id,dt});
-  if(!keep)app.innerHTML='<p>Cargando…</p>';
+  if(!keep){app.innerHTML='<p>Cargando…</p>';scrollTo(0,0)}
   try{
     const t=await api(`/${i.type}/${i.tid}`,{append_to_response:'credits'});
     const year=(t.first_air_date||t.release_date||'').slice(0,4);

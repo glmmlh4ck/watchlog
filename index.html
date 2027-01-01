@@ -105,6 +105,14 @@ select.addbtn{text-align:center;appearance:none;-webkit-appearance:none;cursor:p
 .sheet .row{display:flex;gap:10px}
 .sheet button{flex:1}
 .toast{position:fixed;left:18px;right:18px;bottom:calc(84px + env(safe-area-inset-bottom));background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;text-align:center;z-index:60;font-weight:700}
+.calhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.arrowbtn{width:52px;height:52px;border-radius:16px;font-size:22px;flex:none}
+.monthtitle{background:none;border:0;color:inherit;font-size:26px;font-weight:800;cursor:pointer;padding:8px 4px}
+.months{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.months button{padding:16px 8px;border-radius:16px;font-weight:700}
+.months button.on{background:#8b5cf6;color:#fff;border-color:#8b5cf6}
+.sheet .row2{display:flex;align-items:center;justify-content:space-between}
+.closebtn{width:48px;height:48px;border-radius:14px;font-size:18px;flex:none}
 </style>
 </head>
 <body>
@@ -177,7 +185,7 @@ const views={
       const cineDay=l.some(k=>isCine(k,f)),finalDay=l.some(k=>isFinal(k,f));
       h+=`<button class="day ${f==sel?'sel':''} ${cineDay?'cineday':''} ${finalDay?'finalday':''}" data-day="${f}" >${d}${i?`<img src="${poster(i.p)}" alt="${esc(i.n)}">`:''}${l.length>1?`<small>+${l.length-1}</small>`:''}</button>`}
     const list=(by[sel]||[]).map(k=>{const [id,s,e]=k.split('_'),cine=isCine(k,sel),fin=isFinal(k,sel);return `<div class="row ${cine?'hl-cine':''} ${fin?'hl-final':''}"><span>${esc(db.items[id]?.n)} <small>${s?`T${s} E${e}`:db.items[id]?.type=='tv'?'Serie':'Película'}${cine?' · 🍿 En el cine':''}${fin?' · 🏁 Último episodio':''}</small></span><button class="off" data-del="${k}">Quitar</button></div>`}).join('');
-    app.innerHTML=`<h1>Diario</h1><div class="row"><button data-month="-1">Anterior</button><b>${month.toLocaleDateString('es-ES',{month:'long',year:'numeric'})}</b><button data-month="1">Siguiente</button></div><div class="cal">${h}</div><h2>${sel.split('-').reverse().join('/')}</h2>${list||'<p>Nada apuntado este día.</p>'}<button class="main" data-log="1">+ Registrar lo que vi el ${sel.split('-').reverse().join('/')}</button>`},
+    app.innerHTML=`<h1>Diario</h1><div class="calhead"><button class="arrowbtn" data-month="-1" aria-label="Mes anterior">‹</button><button class="monthtitle" data-pickmonth="1">${month.toLocaleDateString('es-ES',{month:'long',year:'numeric'})} ▾</button><button class="arrowbtn" data-month="1" aria-label="Mes siguiente">›</button></div><div id="pick"></div><div class="cal">${h}</div><h2>${sel.split('-').reverse().join('/')}</h2>${list||'<p>Nada apuntado este día.</p>'}<button class="main" data-log="1">+ Registrar lo que vi el ${sel.split('-').reverse().join('/')}</button>`},
   perfil(){const all=Object.entries(db.seen),ep=all.filter(([k])=>k.includes('_')).length;
     const dates=all.flatMap(a=>a[1]),days=new Set(dates),mv=all.filter(([k])=>!k.includes('_')&&db.items[k]?.type=='movie').length,rew=all.filter(([k])=>!k.includes('_')).reduce((t,[,v])=>t+Math.max(0,v.length-1),0);
     let streak=0;const d=new Date();if(!days.has(iso(d)))d.setDate(d.getDate()-1);while(days.has(iso(d))){streak++;d.setDate(d.getDate()-1)}
@@ -263,7 +271,14 @@ async function actor(pid,from){
         return `<button data-open="${i.id}"><img src="${poster(x.poster_path)}" alt=""><span><b>${esc(i.n)}</b><br><small>${date.slice(0,4)||'Sin fecha'} · ${x.media_type=='tv'?'Serie':'Película'}${x.vote_average?' · ★ '+x.vote_average.toFixed(1):''}${chars.length?'<br>'+esc(chars.join(', ')):''}</small></span></button>`}).join('')}</div>`;
   }catch(x){app.innerHTML=`<button class="backbtn" data-open="${from}">← Volver</button><p>${esc(x.message)}</p>`}
 }
-let pending=null;
+let pending=null,pickYear=new Date().getFullYear();
+function openPick(){const box=$('#pick');if(!box)return;pickYear=month.getFullYear();
+  const names=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  box.innerHTML=`<div class="modal" data-closepick="1"><div class="sheet"><div class="row2"><h2>Elegir mes</h2><button class="closebtn" data-closepick="1" aria-label="Cerrar">✕</button></div>
+  <label>Año<select id="pickyear">${Array.from({length:51},(_,n)=>2040-n).map(y=>`<option value="${y}" ${y==pickYear?'selected':''}>${y}</option>`).join('')}</select></label>
+  <div class="months">${names.map((n,m)=>`<button data-monthjump="${m}" class="${pickYear==month.getFullYear()&&m==month.getMonth()?'on':''}">${n}</button>`).join('')}</div></div></div>`;
+  $('#pickyear').onchange=e=>{pickYear=+e.target.value;
+    document.querySelectorAll('[data-monthjump]').forEach(b=>b.classList.toggle('on',pickYear==month.getFullYear()&&+b.dataset.monthjump==month.getMonth()))}}
 function askDate(id,mode,v,rating){pending={id,mode,v,rating};const box=$('#dateask');if(!box)return;
   box.innerHTML=`<div class="modal" data-canceldate="1"><div class="sheet"><b>¿Cuándo la viste?</b><input id="askdate" type="date" value="${iso(new Date())}" max="${iso(new Date())}"><div class="row"><button class="main" data-savedate="1">Guardar</button><button data-canceldate="1">Cancelar</button></div></div></div>`}
 document.onchange=e=>{const s=e.target.closest('[data-addsel]');if(!s||!s.value)return;const id=s.dataset.addsel,v=s.value;
@@ -275,7 +290,7 @@ document.onchange=e=>{const s=e.target.closest('[data-addsel]');if(!s||!s.value)
   else askDate(id,'add',v);
   s.value=''};
 document.onclick=e=>{
-  const b=e.target.closest('button');if(!b){if(e.target.classList?.contains('modal')){pending=null;$('#dateask').innerHTML=''}return}const d=b.dataset;
+  const b=e.target.closest('button');if(!b){if(e.target.classList?.contains('modal')){pending=null;const da=$('#dateask');if(da)da.innerHTML='';const p=$('#pick');if(p)p.innerHTML=''}return}const d=b.dataset;
   if(d.tab){if(d.tab=='buscar')when=iso(new Date());go(d.tab)}
   else if(d.log){when=sel;go('buscar')}
   else if(d.kind){kind=d.kind;views.inicio()}
@@ -307,6 +322,9 @@ document.onclick=e=>{
     else if(d.see){const id=d.id||d.see;db.items[id]??=found[id];const adding=!(db.seen[d.see]||[]).includes(when);toggle(d.see);
     if(d.final){db.items[id].finalDates??=[];db.items[id].finalDates=adding?[...new Set([...db.items[id].finalDates,when])]:db.items[id].finalDates.filter(x=>x!=when);save()}
     open(id,d.s?+d.s:undefined,d.s?'episodios':'info',true)}
+  else if(d.pickmonth)openPick();
+  else if(d.closepick){const p=$('#pick');if(p)p.innerHTML=''}
+  else if(d.monthjump){month=new Date(pickYear,+d.monthjump,1);sel=iso(month);views.diario()}
   else if(d.month){month=new Date(month.getFullYear(),month.getMonth()+ +d.month,1);views.diario()}
   else if(d.day){sel=d.day;views.diario()}
   else if(d.del){db.seen[d.del]=db.seen[d.del].filter(x=>x!=sel);if(!db.seen[d.del].length)delete db.seen[d.del];

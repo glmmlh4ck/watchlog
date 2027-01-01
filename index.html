@@ -69,6 +69,9 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
 .chip{flex:none;padding:9px 16px;font-weight:600}
 .chip.on{background:var(--green);color:#fff;border-color:transparent}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px;margin-bottom:16px}
+.fgrid label{font-weight:700;display:grid;gap:6px}
+.fgrid select{width:100%;padding:12px 14px;border-radius:16px}
 </style>
 </head>
 <body>
@@ -109,12 +112,12 @@ const views={
       try{show((await(q?api('/search/multi',{query:q}):api('/discover/'+t,p))).results)}catch(x){$('#res').textContent=x.message}};
     try{const [g,pv]=await Promise.all([api(`/genre/${t}/list`),api(`/watch/providers/${t}`,{watch_region:'ES'})]);
       const provs=pv.results.sort((a,b)=>(a.display_priority??99)-(b.display_priority??99)).slice(0,14);
-      const row=(label,key,opts)=>`<div class="frow"><b>${label}</b><div class="chips">${opts.map(([v,n])=>`<button class="chip ${String(f[key])==String(v)?'on':''}" data-chip="${key}:${v}">${esc(n)}</button>`).join('')}</div></div>`;
-      $('#fil').innerHTML=row('Ordenar','sort',[['popular','Popular'],['nuevo','Nuevo'],['nota','Mejor valoradas'],['az','A-Z']])
+      const row=(label,key,opts)=>`<label>${label}<select data-f="${key}">${opts.map(([v,n])=>`<option value="${v}" ${String(f[key])==String(v)?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`;
+      $('#fil').innerHTML='<div class="fgrid">'+row('Ordenar','sort',[['popular','Popular'],['nuevo','Nuevo'],['nota','Mejor valoradas'],['az','A-Z']])
         +row('Género','genre',[['','Todos'],...g.genres.map(x=>[x.id,x.name])])
         +row('Plataforma','provider',[['','Todas'],...provs.map(x=>[x.provider_id,x.provider_name.replace('Amazon Prime Video','Prime Video').replace('Disney Plus','Disney+')])])
-        +row('Año','year',[['','Todos'],...Array.from({length:60},(_,n)=>{const Y=new Date().getFullYear()-n;return[Y,Y]})]);
-      document.querySelectorAll('[data-chip]').forEach(e=>e.onclick=()=>{const [k,v]=e.dataset.chip.split(':');f[k]=v;views.buscar()});
+        +row('Año','year',[['','Todos'],...Array.from({length:60},(_,n)=>{const Y=new Date().getFullYear()-n;return[Y,Y]})])+'</div>';
+      document.querySelectorAll('[data-f]').forEach(e=>e.onchange=()=>{f[e.dataset.f]=e.value;views.buscar()});
       $('#q').onchange=run;run();scrollTo(0,y)}catch(x){$('#res').textContent=x.message}},
   biblio(){const groups={},last=id=>Object.entries(db.seen).filter(([k])=>k.split('_')[0]==id).flatMap(a=>a[1]).sort().pop();
     for(const i of Object.values(db.items)){const d=last(i.id),vista=i.shelf?i.shelf=='vistas':!!d;if(vista!=(shelf=='vistas'))continue;(groups[(d?d.slice(0,4):i.y)||'Sin año']??=[]).push(i)}

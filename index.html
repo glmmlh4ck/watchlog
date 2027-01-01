@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Watchlog</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fff;--card:#f3f4f3;--line:#e8eae8;--ink:#1c1f1d;--mute:#7b827e;--acc:#2f7d57;--green:linear-gradient(135deg,#25634a,#4b9d6c)}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#121513;--card:#1f2421;--line:#2e3531;--ink:#f1f4f2;--mute:#9aa39e;--acc:#7fd0a1}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Outfit,system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 18px 110px}
+h1{font-size:34px;line-height:1.1;font-weight:800;margin:0 0 18px}h2{font-size:23px;margin:24px 0 12px}
+h3{color:var(--mute);margin:22px 0 10px}
+button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:30px;padding:10px 16px}
+button{cursor:pointer}
+input:not([type=date]){width:100%;margin-bottom:12px;border-radius:16px;padding:14px 16px}
+.on,.main{background:var(--green);border-color:transparent;color:#fff}
+.pills{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 16px}.pill{padding:12px 22px;font-weight:600}
+.head,.sec{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.head button{width:46px;height:46px;padding:0;flex:none}.head span{display:flex;gap:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:18px 12px}
+.strip{display:flex;gap:14px;overflow-x:auto;padding-bottom:6px}.strip .item{flex:0 0 145px}
+.item{background:none;border:0;border-radius:0;padding:0;text-align:left;align-self:start}
+img{width:100%;border-radius:14px;display:block;aspect-ratio:2/3;object-fit:cover;background:var(--card)}
+small{color:var(--mute)}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;background:var(--card);padding:8px 12px;border-radius:16px;margin-bottom:6px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
+.day{min-height:52px;border-radius:12px;padding:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.day img{width:80%;border-radius:6px}.day.sel{background:var(--green);color:#fff}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stats div{background:var(--card);border-radius:18px;padding:14px}.stats b{display:block;font-size:28px;color:var(--acc)}
+.bars{display:flex;gap:5px;height:130px;align-items:flex-end;text-align:center}.bars div{flex:1}.bars i{display:block;background:var(--green);border-radius:6px}
+.prov{display:flex;gap:8px;flex-wrap:wrap}.prov img{width:44px;aspect-ratio:1}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--bg);border-top:1px solid var(--line);padding:0 4px calc(8px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;border:0;border-top:3px solid transparent;border-radius:0;color:var(--mute);padding:8px 0 0;font-size:12px}
+nav button.cur{color:var(--acc);border-top-color:var(--acc)}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav id="nav"></nav>
+<script>
+const $=s=>document.querySelector(s),app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+let db=load('watchlog',{items:{},seen:{}}),key=load('wl_key',''),tab='inicio',kind='tv',shelf='vistas',f={t:'tv',sort:'popularity.desc',genre:'',min:'',year:''},month=new Date(),sel=iso(new Date()),when=sel;
+const save=()=>{try{localStorage.setItem('watchlog',JSON.stringify(db))}catch{alert('No se ha podido guardar. Descarga una copia en Perfil.')}};
+async function api(path,q={}){
+  const u=new URL('https://api.themoviedb.org/3'+path);
+  u.search=new URLSearchParams({language:'es-ES',...q});
+  const long=key.length>40;
+  if(!long)u.searchParams.set('api_key',key);
+  const r=await fetch(u,long?{headers:{Authorization:'Bearer '+key}}:{});
+  if(!r.ok)throw Error(r.status==401?'La clave de TMDB no es válida.':'TMDB no responde ('+r.status+').');
+  return r.json();
+}
+const poster=p=>p?`https://image.tmdb.org/t/p/w185${p}`:'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+function item(x,type){const id=type+x.id;return {id,tid:x.id,type,n:x.name||x.title,p:x.poster_path,y:(x.first_air_date||x.release_date||'').slice(0,4),v:x.vote_average,a:iso(new Date())}}
+const cards=list=>`<div class="grid">${list.map(i=>`<button class="item" data-open="${i.id}"><img src="${poster(i.p)}" alt=""><div>${esc(i.n)}</div><small>${i.v?'★ '+i.v.toFixed(1)+' ':''}${i.y||''}</small></button>`).join('')}</div>`;
+let found={};
+const views={
+  async inicio(){app.innerHTML=`<div class="head"><h1>Hola,<br>¿qué vemos hoy?</h1><span><button data-tab="buscar" aria-label="Buscar">${ic(I.buscar)}</button><button data-tab="perfil" aria-label="Perfil">${ic(I.perfil)}</button></span></div>`+pills('kind',[['tv','Series'],['movie','Películas'],['anime','Anime']],kind)+'<div id="home">Cargando…</div>';
+    const k=kind,t=k=='movie'?'movie':'tv',an={with_genres:16,with_original_language:'ja',sort_by:'popularity.desc'};
+    try{const [a,b]=await Promise.all(k=='anime'?[api('/discover/tv',an),api('/discover/tv',{...an,'air_date.gte':iso(new Date(Date.now()-6048e5))})]:[api(`/${t}/popular`),api(`/trending/${t}/week`)]);
+    if(tab=='inicio'&&k==kind)$('#home').innerHTML=`<div class="sec"><h2>Populares</h2><button data-tab="buscar">Ver todo</button></div>${strip(a,t)}<h2>Tendencia esta semana</h2>${strip(b,t)}<p><button data-tab="proximos">Ver mis próximos episodios</button></p>`}catch(x){if($('#home'))$('#home').textContent=x.message}},
+  async buscar(){const t=f.t;app.innerHTML=`<h1>Descubrir</h1><input id="q" type="search" placeholder="Busca y pulsa Intro">${pills('type',[['tv','Series'],['movie','Películas']],t)}<div class="pills" id="fil"></div><div id="res">Cargando…</div>`;
+    const show=l=>{const items=l.filter(x=>x.media_type!='person').map(x=>item(x,x.media_type||t));items.forEach(i=>found[i.id]=i);$('#res').innerHTML=items.length?cards(items):'Sin resultados.'};
+    const run=async()=>{const q=$('#q').value.trim(),p={sort_by:f.sort,'vote_count.gte':100};
+      if(f.genre)p.with_genres=f.genre;if(f.min)p['vote_average.gte']=f.min;if(f.year)p[t=='tv'?'first_air_date_year':'primary_release_year']=f.year;
+      try{show((await(q?api('/search/multi',{query:q}):api('/discover/'+t,p))).results)}catch(x){$('#res').textContent=x.message}};
+    try{const g=(await api(`/genre/${t}/list`)).genres,Y=new Date().getFullYear();
+      const sel=(k,o)=>`<select data-f="${k}">${o.map(([v,n])=>`<option value="${v}" ${f[k]==v?'selected':''}>${esc(n)}</option>`).join('')}</select>`;
+      $('#fil').innerHTML=sel('sort',[['popularity.desc','Más populares'],['vote_average.desc','Mejor valoradas']])+sel('genre',[['','Género'],...g.map(x=>[x.id,x.name])])+sel('min',[['','Nota'],[6,'6 o más'],[7,'7 o más'],[8,'8 o más']])+sel('year',[['','Año'],...Array.from({length:60},(_,n)=>[Y-n,String(Y-n)])]);
+      document.querySelectorAll('[data-f]').forEach(e=>e.onchange=()=>{f[e.dataset.f]=e.value;run()});$('#q').onchange=run;run()}catch(x){$('#res').textContent=x.message}},
+  biblio(){const groups={},last=id=>Object.entries(db.seen).filter(([k])=>k.split('_')[0]==id).flatMap(a=>a[1]).sort().pop();
+    for(const i of Object.values(db.items)){const d=last(i.id);if(!!d!=(shelf=='vistas'))continue;(groups[(d?d.slice(0,4):i.y)||'Sin año']??=[]).push(i)}
+    app.innerHTML='<h1>Biblioteca</h1>'+pills('shelf',[['vistas','Vistas'],['porver','Por ver']],shelf)+(Object.keys(groups).sort().reverse().map(y=>`<h3>${y}</h3>${cards(groups[y])}`).join('')||'<p>Aún no hay nada aquí. Pulsa + para añadir.</p>')},
+  async proximos(){app.innerHTML='<h1>Próximos estrenos</h1><p>Cargando…</p>';
+    try{const out=[];for(const i of Object.values(db.items).filter(i=>i.type=='tv')){const n=(await api('/tv/'+i.tid)).next_episode_to_air;if(n)out.push({i,n})}
+    if(tab!='proximos')return;
+    out.sort((a,b)=>String(a.n.air_date).localeCompare(b.n.air_date));
+    app.innerHTML='<h1>Próximos estrenos</h1>'+(out.map(({i,n})=>`<div class="row"><span>${esc(i.n)} <small>T${n.season_number} E${n.episode_number}</small></span><b>${esc(n.air_date)}</b></div>`).join('')||'<p>No hay fechas anunciadas para tus series.</p>')}catch(x){app.textContent=x.message}},
+  diario(){
+    const by={};for(const [k,ds] of Object.entries(db.seen))for(const d of ds)(by[d]??=[]).push(k);
+    const y=month.getFullYear(),m=month.getMonth(),blank=(new Date(y,m,1).getDay()+6)%7,n=new Date(y,m+1,0).getDate();
+    let h=['L','M','X','J','V','S','D'].map(d=>`<small>${d}</small>`).join('')+'<span></span>'.repeat(blank);
+    for(let d=1;d<=n;d++){const f=iso(new Date(y,m,d)),l=by[f]||[],i=l.length&&db.items[l[0].split('_')[0]];
+      h+=`<button class="day ${f==sel?'sel':''}" data-day="${f}">${d}${i?`<img src="${poster(i.p)}" alt="${esc(i.n)}">`:''}${l.length>1?`<small>+${l.length-1}</small>`:''}</button>`}
+    const list=(by[sel]||[]).map(k=>{const [id,s,e]=k.split('_');return `<div class="row"><span>${esc(db.items[id]?.n)} <small>${s?`T${s} E${e}`:'Película'}</small></span><button class="off" data-del="${k}">Quitar</button></div>`}).join('');
+    app.innerHTML=`<h1>Diario</h1><div class="row"><button data-month="-1">Anterior</button><b>${month.toLocaleDateString('es-ES',{month:'long',year:'numeric'})}</b><button data-month="1">Siguiente</button></div><div class="cal">${h}</div><h2>${sel.split('-').reverse().join('/')}</h2>${list||'<p>Nada apuntado este día.</p>'}<button class="main" data-log="1">+ Registrar lo que vi el ${sel.split('-').reverse().join('/')}</button>`},
+  perfil(){const all=Object.entries(db.seen),ep=all.filter(([k])=>k.includes('_')).length;
+    const dates=all.flatMap(a=>a[1]),days=new Set(dates),mv=all.length-ep;
+    let streak=0;const d=new Date();if(!days.has(iso(d)))d.setDate(d.getDate()-1);while(days.has(iso(d))){streak++;d.setDate(d.getDate()-1)}
+    const hours=Math.round(all.reduce((t,[k,v])=>t+v.length*(k.includes('_')?45:110),0)/60);
+    const months=Array.from({length:12},(_,n)=>{const m=new Date(new Date().getFullYear(),new Date().getMonth()-11+n,1),p=iso(m).slice(0,7);return [m.toLocaleDateString('es-ES',{month:'narrow'}),dates.filter(x=>x.startsWith(p)).length]});
+    const max=Math.max(1,...months.map(m=>m[1])),per={};
+    for(const [k,v] of all)if(k.includes('_')){const id=k.split('_')[0];per[id]=(per[id]||0)+v.length}
+    const top=Object.entries(per).sort((a,b)=>b[1]-a[1]).slice(0,5);
+    app.innerHTML=`<h1>Perfil</h1><div class="stats">${[[ep,'episodios vistos'],[mv,'películas vistas'],['≈ '+hours+' h','de visionado (estimado)'],[days.size,'días con algo visto'],[streak,'días de racha'],[Object.values(db.items).filter(i=>!all.some(([k])=>k.split('_')[0]==i.id)).length,'títulos por ver']].map(([n,t])=>`<div><b>${n}</b>${t}</div>`).join('')}</div>
+    <h2>Últimos 12 meses</h2><div class="bars">${months.map(([m,n])=>`<div><small>${n||''}</small><i style="height:${n/max*90}px"></i><small>${m}</small></div>`).join('')}</div>
+    <h2>Tus series más vistas</h2>${top.map(([id,n])=>`<div class="row"><span>${esc(db.items[id]?.n)}</span><small>${n} episodios</small></div>`).join('')||'<p>Marca episodios y aparecerán aquí.</p>'}
+    <h2>Clave de TMDB</h2><input id="key" type="password" value="${esc(key)}" placeholder="Pega aquí tu clave">
+    <h2>Importar de TV Time</h2><p>Elige <b>tracking-prod-records-v2.csv</b> (series) o <b>tracking-prod-records.csv</b> (películas).</p><input id="csv" type="file" accept=".csv"><p id="log"></p>
+    <h2>Copia de seguridad</h2><p><button id="backup">Descargar copia</button></p><p>Restaurar una copia:</p><input id="restore" type="file" accept=".json">
+    <p><small>This product uses the TMDB API but is not endorsed or certified by TMDB.</small></p>`;
+    $('#key').onchange=e=>{key=e.target.value.trim();localStorage.setItem('wl_key',JSON.stringify(key))};
+    $('#csv').onchange=e=>importCSV(e.target.files[0]);
+    $('#backup').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)]));a.download='watchlog-copia.json';a.click()};
+    $('#restore').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!d.items||!d.seen)throw 0;db=d;save();go('biblio')}catch{alert('Ese archivo no es una copia de Watchlog.')}}}
+};
+const ic=p=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`;
+const I={inicio:'M3 11l9-8 9 8v10H3z',buscar:'M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4',diario:'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',biblio:'M12 20S3 14 3 8a4.500 4.500 0 019-2 4.500 4.500 0 019 2c0 6-9 12-9 12z',perfil:'M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c1-8 15-8 16 0'};
+function go(t){tab=t;$('#nav').innerHTML=[['inicio','Inicio'],['buscar','Descubrir'],['diario','Diario'],['biblio','Biblioteca'],['perfil','Perfil']].map(([k,n])=>`<button data-tab="${k}" class="${k==t?'cur':''}">${ic(I[k])}<br>${n}</button>`).join('');views[t]()}
+const pills=(a,o,cur)=>`<div class="pills">${o.map(([v,n])=>`<button class="pill ${v==cur?'on':''}" data-${a}="${v}">${n}</button>`).join('')}</div>`;
+const strip=(r,t)=>{const l=r.results.map(x=>item(x,t));l.forEach(i=>found[i.id]=i);return cards(l).replace('class="grid"','class="strip"')};
+async function providers(i){try{const p=(await api(`/${i.type}/${i.tid}/watch/providers`)).results.ES?.flatrate;
+  if($('#prov'))$('#prov').innerHTML=p?.length?`<h2>Dónde verlo</h2><div class="prov">${p.map(x=>`<img src="https://image.tmdb.org/t/p/w92${x.logo_path}" alt="${esc(x.provider_name)}" title="${esc(x.provider_name)}">`).join('')}</div><small>Datos de JustWatch</small>`:''}catch{}}
+function toggle(k){const d=db.seen[k]||[];db.seen[k]=d.includes(when)?d.filter(x=>x!=when):[...d,when];if(!db.seen[k].length)delete db.seen[k];save()}
+async function open(id,season){
+  const i=db.items[id]||found[id];tab='ficha';
+  let h=`<h1>${esc(i.n)}</h1><p><button data-follow="${id}">${db.items[id]?'Quitar de la biblioteca':'Añadir a Por ver'}</button></p><div id="prov"></div><p></p><label>Fecha en que lo viste<input id="when" type="date" value="${when}"></label>`;
+  try{
+    if(i.type=='movie')h+=`<button data-see="${id}">${db.seen[id]?.includes(when)?'Vista ✓':'Marcar como vista'}</button>`;
+    else{const t=await api('/tv/'+i.tid),s=season??t.seasons.find(x=>x.season_number>0)?.season_number??0,d=await api(`/tv/${i.tid}/season/${s}`);
+      h+=`<p>${t.seasons.map(x=>`<button class="${x.season_number==s?'':'off'}" data-season="${x.season_number}" data-id="${id}">T${x.season_number}</button>`).join(' ')}</p>`;
+      h+=d.episodes.map(e=>{const k=`${id}_${s}_${e.episode_number}`;return `<div class="row"><span>${e.episode_number}. ${esc(e.name)}</span><button class="${db.seen[k]?'':'off'}" data-see="${k}" data-id="${id}" data-s="${s}">${db.seen[k]?'Visto ✓':'Marcar'}</button></div>`}).join('')}
+    app.innerHTML=h;providers(i);$('#when').onchange=e=>{when=e.target.value||iso(new Date());open(id,season)};
+  }catch(x){app.innerHTML=h+esc(x.message)}
+}
+document.onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.tab){if(d.tab=='buscar')when=iso(new Date());go(d.tab)}
+  else if(d.log){when=sel;go('buscar')}
+  else if(d.kind){kind=d.kind;views.inicio()}
+  else if(d.type){f.t=d.type;f.genre='';views.buscar()}
+  else if(d.shelf){shelf=d.shelf;views.biblio()}
+  else if(d.open){if(tab!='buscar')when=iso(new Date());open(d.open)}
+  else if(d.season)open(d.id,+d.season);
+  else if(d.follow){const id=d.follow;if(db.items[id]){if(!confirm('¿Quitarla de tu biblioteca y borrar su historial?'))return;found[id]=db.items[id];delete db.items[id];for(const k in db.seen)if(k.split('_')[0]==id)delete db.seen[k]}else db.items[id]=found[id];save();open(id)}
+  else if(d.see){const id=d.id||d.see;db.items[id]??=found[id];toggle(d.see);open(id,d.s&&+d.s)}
+  else if(d.month){month=new Date(month.getFullYear(),month.getMonth()+ +d.month,1);views.diario()}
+  else if(d.day){sel=d.day;views.diario()}
+  else if(d.del){db.seen[d.del]=db.seen[d.del].filter(x=>x!=sel);if(!db.seen[d.del].length)delete db.seen[d.del];save();views.diario()}
+};
+function parseCSV(t){
+  const rows=[];let row=[],c='',q=false;
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(q){if(ch=='"'){if(t[i+1]=='"'){c+='"';i++}else q=false}else c+=ch}
+    else if(ch=='"')q=true;else if(ch==','){row.push(c);c=''}
+    else if(ch=='\n'){row.push(c.replace(/\r$/,''));rows.push(row);row=[];c=''}else c+=ch}
+  if(c||row.length){row.push(c);rows.push(row)}
+  const head=rows.shift()||[];
+  return rows.map(r=>Object.fromEntries(head.map((h,i)=>[h.replace('\uFEFF',''),r[i]])));
+}
+const mark=(k,date)=>{const d=/^\d{4}-\d\d-\d\d/.exec(date||'')?.[0];if(!d)return 0;db.seen[k]??=[];if(!db.seen[k].includes(d))db.seen[k].push(d);return 1};
+async function importCSV(file){
+  const log=$('#log');if(!key){log.textContent='Primero pega tu clave de TMDB.';return}
+  const rows=parseCSV(await file.text()),shows={},movies={};
+  for(const r of rows){const k=r.key||'';
+    if(/^(watch|rewatch)-episode-|^user-series-/.test(k)&&r.s_id)(shows[r.s_id]??=[]).push(r);
+    else if(r.movie_name&&/watch/i.test(r.type||k)&&!/towatch/i.test(r.type||k))(movies[r.movie_name]??=[]).push(r)}
+  const total=Object.keys(shows).length+Object.keys(movies).length;let done=0,n=0,miss=[];
+  if(!total){log.textContent='No he reconocido datos de TV Time en este archivo.';return}
+  for(const [sid,l] of Object.entries(shows)){log.textContent=`Importando ${++done} de ${total}…`;
+    try{const x=(await api('/find/'+sid,{external_source:'tvdb_id'})).tv_results[0];if(!x)throw 0;
+      const i=item(x,'tv');db.items[i.id]=i;
+      for(const r of l)if(/episode-/.test(r.key)){const s=r.season_number||r.s_no,e=r.episode_number||r.ep_no;if(s&&e)n+=mark(`${i.id}_${+s}_${+e}`,r.created_at)}
+    }catch{miss.push(l.find(r=>r.series_name)?.series_name||sid)}}
+  for(const [name,l] of Object.entries(movies)){log.textContent=`Importando ${++done} de ${total}…`;
+    try{const x=(await api('/search/movie',{query:name})).results[0];if(!x)throw 0;
+      const i=item(x,'movie');db.items[i.id]=i;for(const r of l)n+=mark(i.id,r.created_at)}catch{miss.push(name)}}
+  save();log.textContent=`Listo: ${n} visionados importados.`+(miss.length?` Sin encontrar: ${miss.join(', ')}`:'');
+}
+go(key?'inicio':'perfil');
+</script>
+</body>
+</html>

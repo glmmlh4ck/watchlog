@@ -121,6 +121,8 @@ select.addbtn{text-align:center;appearance:none;-webkit-appearance:none;cursor:p
 .watchcard b{font-size:20px;display:block}
 .watchcard small{color:var(--muted);font-size:15px}
 .regbtn{width:100%;padding:20px;border-radius:20px;background:linear-gradient(90deg,#7c3aed,#a855f7);color:#fff;font-weight:800;font-size:18px;border:0;margin-top:14px;box-shadow:0 10px 28px rgba(139,92,246,.35)}
+.danger{width:100%;padding:16px;border-radius:16px;background:rgba(239,68,68,.14);color:#f87171;border:1px solid rgba(239,68,68,.4);font-weight:800;margin-top:18px}
+.sheet .stars{justify-content:flex-start}
 </style>
 </head>
 <body>
@@ -194,7 +196,7 @@ const views={
       h+=`<button class="day ${f==sel?'sel':''} ${cineDay?'cineday':''} ${finalDay?'finalday':''}" data-day="${f}" >${d}${i?`<img src="${poster(i.p)}" alt="${esc(i.n)}">`:''}${l.length>1?`<small>+${l.length-1}</small>`:''}</button>`}
     const list=(by[sel]||[]).map(k=>{const [id,s,e]=k.split('_'),it=db.items[id]||{},cine=isCine(k,sel),fin=isFinal(k,sel);
       const sub=[s?`Serie · T${s} E${e}`:it.type=='tv'?'Serie':'Película',cine?'🍿 En el cine':'',fin?'🏁 Último episodio':'',it.rating?`★ Tu nota ${it.rating}/10`:''].filter(Boolean).join(' · ');
-      return `<div class="watchcard ${cine?'hl-cine':''} ${fin?'hl-final':''}"><button class="watchmain" data-open="${id}">${it.p?`<img src="${poster(it.p)}" alt="">`:''}<span><b>${esc(it.n)}</b><small>${sub}</small></span></button><button class="off" data-del="${k}">Quitar</button></div>`}).join('');
+      return `<div class="watchcard ${cine?'hl-cine':''} ${fin?'hl-final':''}"><button class="watchmain" data-daycard="${k}">${it.p?`<img src="${poster(it.p)}" alt="">`:''}<span><b>${esc(it.n)}</b><small>${sub}</small></span></button></div>`}).join('');
     app.innerHTML=`<h1>Diario</h1><div class="calhead"><button class="arrowbtn" data-month="-1" aria-label="Mes anterior">‹</button><button class="monthtitle" data-pickmonth="1">${month.toLocaleDateString('es-ES',{month:'long',year:'numeric'})} ▾</button><button class="arrowbtn" data-month="1" aria-label="Mes siguiente">›</button></div><div id="pick"></div><div class="cal">${h}</div><h2>${sel.split('-').reverse().join('/')}</h2>${list||'<p>Nada apuntado este día.</p>'}<button class="regbtn" data-log="1">+ Registrar visionado el ${sel.split('-').reverse().join('/')}</button>`},
   perfil(){const all=Object.entries(db.seen),ep=all.filter(([k])=>k.includes('_')).length;
     const dates=all.flatMap(a=>a[1]),days=new Set(dates),mv=all.filter(([k])=>!k.includes('_')&&db.items[k]?.type=='movie').length,rew=all.filter(([k])=>!k.includes('_')).reduce((t,[,v])=>t+Math.max(0,v.length-1),0);
@@ -282,6 +284,12 @@ async function actor(pid,from){
   }catch(x){app.innerHTML=`<button class="backbtn" data-open="${from}">← Volver</button><p>${esc(x.message)}</p>`}
 }
 let pending=null,pickYear=new Date().getFullYear();
+function openDayCard(k){const box=$('#pick');if(!box)return;const [id,s,e]=k.split('_'),it=db.items[id]||{};
+  const stars=Array.from({length:10},(_,n)=>`<button data-dayrate="${n+1}" data-id="${id}" class="${(it.rating||0)>n?'on':''}" aria-label="Nota ${n+1}">★</button>`).join('');
+  box.innerHTML=`<div class="modal"><div class="sheet"><div class="row2"><h2>${esc(it.n)}</h2><button class="closebtn" data-closepick="1" aria-label="Cerrar">✕</button></div>
+  <p class="muted">${s?`Serie · T${s} E${e}`:it.type=='tv'?'Serie':'Película'} · ${sel.split('-').reverse().join('/')}</p>
+  <h3>Tu nota <span id="dayratelabel">${it.rating?it.rating+'/10':'Sin nota'}</span></h3><div class="stars">${stars}</div>
+  <button class="danger" data-del="${k}">Quitar este visionado</button></div></div>`}
 function openPick(){const box=$('#pick');if(!box)return;pickYear=month.getFullYear();
   const names=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
   box.innerHTML=`<div class="modal" data-closepick="1"><div class="sheet"><div class="row2"><h2>Elegir mes</h2><button class="closebtn" data-closepick="1" aria-label="Cerrar">✕</button></div>
@@ -332,6 +340,10 @@ document.onclick=e=>{
     else if(d.see){const id=d.id||d.see;db.items[id]??=found[id];const adding=!(db.seen[d.see]||[]).includes(when);toggle(d.see);
     if(d.final){db.items[id].finalDates??=[];db.items[id].finalDates=adding?[...new Set([...db.items[id].finalDates,when])]:db.items[id].finalDates.filter(x=>x!=when);save()}
     open(id,d.s?+d.s:undefined,d.s?'episodios':'info',true)}
+  else if(d.daycard)openDayCard(d.daycard);
+  else if(d.dayrate){const it=db.items[d.id];if(it){const n=+d.dayrate;if(it.rating==n)delete it.rating;else it.rating=n;save();
+    document.querySelectorAll('[data-dayrate]').forEach(b=>b.classList.toggle('on',(it.rating||0)>=+b.dataset.dayrate));
+    const lb=$('#dayratelabel');if(lb)lb.textContent=it.rating?it.rating+'/10':'Sin nota'}}
   else if(d.pickmonth)openPick();
   else if(d.closepick){const p=$('#pick');if(p)p.innerHTML=''}
   else if(d.monthjump){month=new Date(pickYear,+d.monthjump,1);sel=iso(month);views.diario()}

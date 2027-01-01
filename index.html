@@ -27,8 +27,9 @@ img{width:100%;border-radius:14px;display:block;aspect-ratio:2/3;object-fit:cove
 small{color:var(--mute)}
 .row{display:flex;gap:8px;align-items:center;justify-content:space-between;background:var(--card);padding:8px 12px;border-radius:16px;margin-bottom:6px}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
-.day{min-height:52px;border-radius:12px;padding:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
-.day img{width:80%;border-radius:6px}.day.sel{background:var(--green);color:#fff}
+.day{height:76px;min-height:76px;max-height:76px;border-radius:12px;padding:3px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;position:relative;overflow:hidden}
+.day img{width:28px;height:42px;object-fit:cover;border-radius:6px;flex:none}
+.day small{position:absolute;right:3px;bottom:2px}.day.sel{background:var(--green);color:#fff}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stats div{background:var(--card);border-radius:18px;padding:14px}.stats b{display:block;font-size:28px;color:var(--acc)}
 .bars{display:flex;gap:5px;height:130px;align-items:flex-end;text-align:center}.bars div{flex:1}.bars i{display:block;background:var(--green);border-radius:6px}
 .prov{display:flex;gap:8px;flex-wrap:wrap}.prov img{width:44px;aspect-ratio:1}
@@ -174,7 +175,7 @@ const views={
     let h=['L','M','X','J','V','S','D'].map(d=>`<small>${d}</small>`).join('')+'<span></span>'.repeat(blank);
     for(let d=1;d<=n;d++){const f=iso(new Date(y,m,d)),l=by[f]||[],i=l.length&&db.items[l[0].split('_')[0]];
       const cineDay=l.some(k=>isCine(k,f)),finalDay=l.some(k=>isFinal(k,f));
-      h+=`<button class="day ${f==sel?'sel':''} ${cineDay?'cineday':''} ${finalDay?'finalday':''}" data-day="${f}">${d}${cineDay?' 🍿':''}${finalDay?' 🏁':''}${i?`<img src="${poster(i.p)}" alt="${esc(i.n)}">`:''}${l.length>1?`<small>+${l.length-1}</small>`:''}</button>`}
+      h+=`<button class="day ${f==sel?'sel':''} ${cineDay?'cineday':''} ${finalDay?'finalday':''}" data-day="${f}" >${d}${i?`<img src="${poster(i.p)}" alt="${esc(i.n)}">`:''}${l.length>1?`<small>+${l.length-1}</small>`:''}</button>`}
     const list=(by[sel]||[]).map(k=>{const [id,s,e]=k.split('_'),cine=isCine(k,sel),fin=isFinal(k,sel);return `<div class="row ${cine?'hl-cine':''} ${fin?'hl-final':''}"><span>${esc(db.items[id]?.n)} <small>${s?`T${s} E${e}`:db.items[id]?.type=='tv'?'Serie':'Película'}${cine?' · 🍿 En el cine':''}${fin?' · 🏁 Último episodio':''}</small></span><button class="off" data-del="${k}">Quitar</button></div>`}).join('');
     app.innerHTML=`<h1>Diario</h1><div class="row"><button data-month="-1">Anterior</button><b>${month.toLocaleDateString('es-ES',{month:'long',year:'numeric'})}</b><button data-month="1">Siguiente</button></div><div class="cal">${h}</div><h2>${sel.split('-').reverse().join('/')}</h2>${list||'<p>Nada apuntado este día.</p>'}<button class="main" data-log="1">+ Registrar lo que vi el ${sel.split('-').reverse().join('/')}</button>`},
   perfil(){const all=Object.entries(db.seen),ep=all.filter(([k])=>k.includes('_')).length;

@@ -62,6 +62,13 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .addmenu{display:grid;gap:8px;margin-top:8px}
 .addmenu[hidden]{display:none}
 .addmenu button{padding:14px;font-weight:700}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:30px;padding:4px;margin:4px auto 16px;max-width:420px}
+.seg button{flex:1;border:0;background:none;font-weight:700;padding:12px}
+.seg button.on{background:var(--green);color:#fff}
+.frow{margin-bottom:12px}.frow b{display:block;margin-bottom:8px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.chip{flex:none;padding:9px 16px;font-weight:600}
+.chip.on{background:var(--green);color:#fff;border-color:transparent}
 </style>
 </head>
 <body>
@@ -72,7 +79,7 @@ const $=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
-let db=load('watchlog',{items:{},seen:{}}),key=load('wl_key',''),tab='inicio',kind='tv',shelf='vistas',f={t:'tv',sort:'popularity.desc',genre:'',min:'',year:''},month=new Date(),sel=iso(new Date()),when=sel;
+let db=load('watchlog',{items:{},seen:{}}),key=load('wl_key',''),tab='inicio',kind='tv',shelf='vistas',f={t:'tv',sort:'popular',genre:'',provider:'',year:''},month=new Date(),sel=iso(new Date()),when=sel;
 const save=()=>{try{localStorage.setItem('watchlog',JSON.stringify(db))}catch{alert('No se ha podido guardar. Descarga una copia en Perfil.')}};
 async function api(path,q={}){
   const u=new URL('https://api.themoviedb.org/3'+path);
@@ -92,15 +99,23 @@ const views={
     try{const an={with_genres:16,with_original_language:'ja',sort_by:'popularity.desc'};
     const [tr,pm,ps,pa]=await Promise.all([api('/trending/all/week'),api('/movie/popular'),api('/tv/popular'),api('/discover/tv',an)]);
     if(tab=='inicio')$('#home').innerHTML=`<h2>En tendencia</h2>${stripAll(tr)}<h2>Populares - Películas</h2>${strip(pm,'movie')}<h2>Populares - Series</h2>${strip(ps,'tv')}<h2>Populares - Anime</h2>${strip(pa,'tv')}<p><button data-tab="proximos">Ver mis próximos episodios</button></p>`}catch(x){if($('#home'))$('#home').textContent=x.message}},
-  async buscar(){const t=f.t;app.innerHTML=`<h1>Descubrir</h1><input id="q" type="search" placeholder="Busca y pulsa Intro">${pills('type',[['tv','Series'],['movie','Películas']],t)}<div class="pills" id="fil"></div><div id="res">Cargando…</div>`;
+  async buscar(){const t=f.t,y=scrollY;app.innerHTML=`<h1>Descubrir</h1><input id="q" type="search" placeholder="Busca y pulsa Intro"><div class="seg">${[['tv','Series'],['movie','Películas']].map(([v,n])=>`<button class="${v==t?'on':''}" data-type="${v}">${n}</button>`).join('')}</div><div id="fil">Cargando filtros…</div><div id="res">Cargando…</div>`;
     const show=l=>{const items=l.filter(x=>x.media_type!='person').map(x=>item(x,x.media_type||t));items.forEach(i=>found[i.id]=i);$('#res').innerHTML=items.length?cards(items):'Sin resultados.'};
-    const run=async()=>{const q=$('#q').value.trim(),p={sort_by:f.sort,'vote_count.gte':100};
-      if(f.genre)p.with_genres=f.genre;if(f.min)p['vote_average.gte']=f.min;if(f.year)p[t=='tv'?'first_air_date_year':'primary_release_year']=f.year;
+    const run=async()=>{const q=$('#q').value.trim(),sorts={popular:'popularity.desc',nuevo:t=='tv'?'first_air_date.desc':'primary_release_date.desc',nota:'vote_average.desc',az:t=='tv'?'name.asc':'title.asc'},p={sort_by:sorts[f.sort]||sorts.popular};
+      if(f.sort=='nota')p['vote_count.gte']=200;
+      if(f.genre)p.with_genres=f.genre;
+      if(f.provider){p.with_watch_providers=f.provider;p.watch_region='ES'}
+      if(f.year)p[t=='tv'?'first_air_date_year':'primary_release_year']=f.year;
       try{show((await(q?api('/search/multi',{query:q}):api('/discover/'+t,p))).results)}catch(x){$('#res').textContent=x.message}};
-    try{const g=(await api(`/genre/${t}/list`)).genres,Y=new Date().getFullYear();
-      const sel=(k,o)=>`<select data-f="${k}">${o.map(([v,n])=>`<option value="${v}" ${f[k]==v?'selected':''}>${esc(n)}</option>`).join('')}</select>`;
-      $('#fil').innerHTML=sel('sort',[['popularity.desc','Más populares'],['vote_average.desc','Mejor valoradas']])+sel('genre',[['','Género'],...g.map(x=>[x.id,x.name])])+sel('min',[['','Nota'],[6,'6 o más'],[7,'7 o más'],[8,'8 o más']])+sel('year',[['','Año'],...Array.from({length:60},(_,n)=>[Y-n,String(Y-n)])]);
-      document.querySelectorAll('[data-f]').forEach(e=>e.onchange=()=>{f[e.dataset.f]=e.value;run()});$('#q').onchange=run;run()}catch(x){$('#res').textContent=x.message}},
+    try{const [g,pv]=await Promise.all([api(`/genre/${t}/list`),api(`/watch/providers/${t}`,{watch_region:'ES'})]);
+      const provs=pv.results.sort((a,b)=>(a.display_priority??99)-(b.display_priority??99)).slice(0,14);
+      const row=(label,key,opts)=>`<div class="frow"><b>${label}</b><div class="chips">${opts.map(([v,n])=>`<button class="chip ${String(f[key])==String(v)?'on':''}" data-chip="${key}:${v}">${esc(n)}</button>`).join('')}</div></div>`;
+      $('#fil').innerHTML=row('Ordenar','sort',[['popular','Popular'],['nuevo','Nuevo'],['nota','Mejor valoradas'],['az','A-Z']])
+        +row('Género','genre',[['','Todos'],...g.genres.map(x=>[x.id,x.name])])
+        +row('Plataforma','provider',[['','Todas'],...provs.map(x=>[x.provider_id,x.provider_name.replace('Amazon Prime Video','Prime Video').replace('Disney Plus','Disney+')])])
+        +row('Año','year',[['','Todos'],...Array.from({length:60},(_,n)=>{const Y=new Date().getFullYear()-n;return[Y,Y]})]);
+      document.querySelectorAll('[data-chip]').forEach(e=>e.onclick=()=>{const [k,v]=e.dataset.chip.split(':');f[k]=v;views.buscar()});
+      $('#q').onchange=run;run();scrollTo(0,y)}catch(x){$('#res').textContent=x.message}},
   biblio(){const groups={},last=id=>Object.entries(db.seen).filter(([k])=>k.split('_')[0]==id).flatMap(a=>a[1]).sort().pop();
     for(const i of Object.values(db.items)){const d=last(i.id),vista=i.shelf?i.shelf=='vistas':!!d;if(vista!=(shelf=='vistas'))continue;(groups[(d?d.slice(0,4):i.y)||'Sin año']??=[]).push(i)}
     app.innerHTML='<h1>Biblioteca</h1>'+pills('shelf',[['vistas','Vistas'],['porver','Deseadas']],shelf)+(Object.keys(groups).sort().reverse().map(y=>`<h3>${y}</h3>${cards(groups[y])}`).join('')||'<p>Aún no hay nada aquí. Pulsa + para añadir.</p>')},

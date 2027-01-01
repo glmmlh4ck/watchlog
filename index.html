@@ -286,7 +286,7 @@ async function actor(pid,from){
 let pending=null,pickYear=new Date().getFullYear();
 function openDayCard(k){const box=$('#pick');if(!box)return;const [id,s,e]=k.split('_'),it=db.items[id]||{};
   const stars=Array.from({length:10},(_,n)=>`<button data-dayrate="${n+1}" data-id="${id}" class="${(it.rating||0)>n?'on':''}" aria-label="Nota ${n+1}">★</button>`).join('');
-  box.innerHTML=`<div class="modal"><div class="sheet"><div class="row2"><h2>${esc(it.n)}</h2><button class="closebtn" data-closepick="1" aria-label="Cerrar">✕</button></div>
+  box.innerHTML=`<div class="modal"><div class="sheet"><div class="row2"><h2>${esc(it.n)}</h2><button class="closebtn" data-closeday="1" aria-label="Cerrar">✕</button></div>
   <p class="muted">${s?`Serie · T${s} E${e}`:it.type=='tv'?'Serie':'Película'} · ${sel.split('-').reverse().join('/')}</p>
   <h3>Tu nota <span id="dayratelabel">${it.rating?it.rating+'/10':'Sin nota'}</span></h3><div class="stars">${stars}</div>
   <button class="danger" data-del="${k}">Quitar este visionado</button></div></div>`}
@@ -345,6 +345,7 @@ document.onclick=e=>{
     document.querySelectorAll('[data-dayrate]').forEach(b=>b.classList.toggle('on',(it.rating||0)>=+b.dataset.dayrate));
     const lb=$('#dayratelabel');if(lb)lb.textContent=it.rating?it.rating+'/10':'Sin nota'}}
   else if(d.pickmonth)openPick();
+  else if(d.closeday)views.diario();
   else if(d.closepick){const p=$('#pick');if(p)p.innerHTML=''}
   else if(d.monthjump){month=new Date(pickYear,+d.monthjump,1);sel=iso(month);views.diario()}
   else if(d.month){month=new Date(month.getFullYear(),month.getMonth()+ +d.month,1);views.diario()}

@@ -265,8 +265,8 @@ const views={
 };
 const ic=p=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`;
 const I={inicio:'M3 11l9-8 9 8v10H3z',buscar:'M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4',diario:'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',biblio:'M12 20S3 14 3 8a4.500 4.500 0 019-2 4.500 4.500 0 019 2c0 6-9 12-9 12z',perfil:'M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c1-8 15-8 16 0'};
-let navLock=false;
-const pushNav=s=>{if(!navLock)try{history.pushState(s,'')}catch{}};
+let navLock=false,lastNav='';
+const pushNav=s=>{const k=JSON.stringify(s);if(navLock||k==lastNav)return;lastNav=k;try{history.pushState(s,'')}catch{}};
 function go(t,push=true){tab=t;if(push)pushNav({v:t});$('#nav').innerHTML=[['inicio','Inicio'],['buscar','Descubrir'],['diario','Diario'],['biblio','Biblioteca'],['perfil','Perfil']].map(([k,n])=>`<button data-tab="${k}" class="${k==t?'cur':''}">${ic(I[k])}<br>${n}</button>`).join('');views[t]()}
 const pills=(a,o,cur)=>`<div class="pills">${o.map(([v,n])=>`<button class="pill ${v==cur?'on':''}" data-${a}="${v}">${n}</button>`).join('')}</div>`;
 const strip=(r,t)=>{const l=r.results.map(x=>item(x,t));l.forEach(i=>found[i.id]=i);return cards(l).replace('class="grid"','class="strip"')};
@@ -483,17 +483,14 @@ async function importCSV(file){
   save();log.textContent=`Listo: ${n} visionados importados.`+(miss.length?` Sin encontrar: ${miss.join(', ')}`:'');
 }
 document.addEventListener('gesturestart',e=>e.preventDefault());
-history.replaceState({v:key?'inicio':'perfil'},'');
+history.replaceState({v:key?'inicio':'perfil'},'');lastNav=JSON.stringify({v:key?'inicio':'perfil'});
 go(key?'inicio':'perfil',false);
-addEventListener('popstate',e=>{const s=e.state||{v:'inicio'};navLock=true;
+addEventListener('popstate',e=>{const s=e.state;if(!s)return;lastNav=JSON.stringify(s);navLock=true;
   if(s.v=='ficha')open(s.id,undefined,s.dt||'info');
   else if(s.v=='actor')actor(s.pid,s.from);
   else go(s.v||'inicio',false);
   navLock=false});
-let edgeX=null,edgeY=null;
-addEventListener('touchstart',e=>{const t=e.touches[0];edgeX=t.clientX<28?t.clientX:null;edgeY=t.clientY},{passive:true});
-addEventListener('touchend',e=>{if(edgeX==null)return;const t=e.changedTouches[0];
-  if(t.clientX-edgeX>70&&Math.abs(t.clientY-edgeY)<60)history.back();edgeX=null},{passive:true});
+
 </script>
 </body>
 </html>

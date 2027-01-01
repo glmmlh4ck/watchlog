@@ -217,7 +217,7 @@ const views={
   biblio(){const groups={},last=id=>Object.entries(db.seen).filter(([k])=>k.split('_')[0]==id).flatMap(a=>a[1]).sort().pop();
     for(const i of Object.values(db.items)){const d=last(i.id),vista=i.shelf?i.shelf=='vistas':!!d;if(vista!=(shelf=='vistas'))continue;
       const seasons=vista&&i.type=='tv'?Object.entries(i.seasonDates||{}):[];
-      if(seasons.length){for(const [sn,dd] of seasons){const y=dd.slice(0,4),m=+dd.slice(5,7);
+      if(seasons.length){for(const [sn,dd] of seasons){const y=dd?dd.slice(0,4):'Sin fecha',m=dd?+dd.slice(5,7):0;
           ((groups[y]??={})[m]??=[]).push({i,d:dd,season:sn})}}
       else{const dates=vista&&(db.seen[i.id]||[]).length?db.seen[i.id]:[d||''];
         for(const dd of dates){const y=dd?dd.slice(0,4):(vista?'Sin fecha':i.y||'Sin año'),m=dd?+dd.slice(5,7):0;
@@ -283,7 +283,7 @@ async function open(id,season,dt='info',keep=false){
     const meta=[year,i.type=='tv'&&t.number_of_seasons?`${t.number_of_seasons} temporada${t.number_of_seasons>1?'s':''}`:'',i.type=='movie'&&t.runtime?`${t.runtime} min`:''].filter(Boolean).join(' · ');
     const genres=(t.genres||[]).map(g=>g.name).join(' · ');
     let h=`<div class="dtabs"><button class="${dt=='info'?'cur':''}" data-dtab="info" data-id="${id}">Info</button>${i.type=='tv'?`<button class="${dt=='episodios'?'cur':''}" data-dtab="episodios" data-id="${id}">Episodios</button>`:''}</div>`;
-    if(dt=='episodios'&&i.type=='tv'){
+    if(dt=='episodios'&&i.type=='tv'){h+='<div id="dateask"></div>';
       const s=season??t.seasons.find(x=>x.season_number>0)?.season_number??0,lastS=Math.max(0,...t.seasons.filter(x=>x.season_number>0).map(x=>x.season_number));
       for(const x of t.seasons){
         const openS=x.season_number==s;
@@ -359,7 +359,7 @@ function dateFields(){const now=new Date(),y=now.getFullYear();
   if(datemode=='nose')return `<p>Sin fecha, no pasa nada.</p>`;
   return `<input id="askdate" type="date" value="${iso(now)}" max="${iso(now)}">`}
 function askDate(id,mode,v,rating){pending={id,mode,v,rating};datemode='exacta';cineAgain=false;const box=$('#dateask');if(!box)return;
-  box.innerHTML=`<div class="modal"><div class="sheet"><b>¿Cuándo la viste?</b>
+  box.innerHTML=`<div class="modal"><div class="sheet"><b>${mode=='season'?'¿Cuándo la acabaste?':'¿Cuándo la viste?'}</b>
   <div class="datemodes">${[['exacta','Fecha'],['mes','Mes y año'],['ano','Año'],['nose','No lo sé']].map(([m,l])=>`<button data-datemode="${m}" class="${m==datemode?'on':''}">${l}</button>`).join('')}</div>
   <div id="datefields">${dateFields()}</div>
   ${mode=='again'&&(db.items[id]?.type||found[id]?.type)=='movie'?`<button class="cinetoggle" data-cineagain="1">🍿 ¿Fue en el cine?</button>`:''}
@@ -397,8 +397,18 @@ document.onclick=e=>{
   else if(d.canceldate){pending=null;$('#dateask').innerHTML=''}
   else if(d.savedate&&pending){const {id,mode,v,rating}=pending,
       date=datemode=='mes'?($('#askmonth')?.value||''):datemode=='ano'?($('#askyear')?.value||''):datemode=='nose'?'':($('#askdate')?.value||iso(new Date()));
-    pending=null;
+    const last=pending.last;pending=null;
     db.items[id]??=found[id];
+    if(mode=='season'){const sn=+v;
+      api(`/tv/${db.items[id].tid}/season/${sn}`).then(sd=>{
+        for(const e of sd.episodes){if(e.air_date&&e.air_date>iso(new Date()))continue;const k=`${id}_${sn}_${e.episode_number}`;
+          db.seen[k]??=[];if(!db.seen[k].includes(date))db.seen[k].push(date)}
+        db.items[id].seasonDates??={};if(sn>0)db.items[id].seasonDates[sn]=date;
+        if(sn==last&&date)db.items[id].finalDates=[...new Set([...(db.items[id].finalDates||[]),date])];
+        save();open(id,sn,'episodios',true)}).catch(()=>{});
+      $('#dateask').innerHTML=`<div class="toast">✓ Temporada ${sn} apuntada${date?' el '+date.split('-').reverse().join('/'):' sin fecha'}.</div>`;
+      setTimeout(()=>{if($('#dateask .toast'))$('#dateask').innerHTML=''},2500)}
+    else{
     if(mode=='add'){db.items[id].shelf='vistas';db.items[id].cine=v=='cine';
       if(v=='cine'){db.items[id].cineDates??=[];if(!db.items[id].cineDates.includes(date))db.items[id].cineDates.push(date)}else db.items[id].cineDates=[]}
     if(mode=='again'&&cineAgain){db.items[id].cine=true;db.items[id].cineDates??=[];
@@ -412,13 +422,14 @@ document.onclick=e=>{
     const sc=$('#seencount');if(sc)sc.textContent=seenLabel(id);
     if(!$('.starbtn'))$('#addsel').insertAdjacentHTML('afterend',starBtn(id));
     $('#dateask').innerHTML=`<div class="toast">✓ Apuntada${date?' el '+date.split('-').reverse().join('/'):' sin fecha'}${mode=='again'?' otra vez':''}.</div>`;
-    setTimeout(()=>{if($('#dateask .toast'))$('#dateask').innerHTML=''},2500)}
+    setTimeout(()=>{if($('#dateask .toast'))$('#dateask').innerHTML=''},2500)}}
   else if(d.actor)actor(d.actor,d.from);
   else if(d.dtab)open(d.id,undefined,d.dtab);
   else if(d.open){if(tab!='buscar')when=iso(new Date());open(d.open)}
   else if(d.seasonall!==undefined){const id=d.id,sn=+d.seasonall;db.items[id]??=found[id];
       const adding=!db.items[id].seasonDates?.[sn];
-      api(`/tv/${db.items[id].tid}/season/${sn}`).then(sd=>{
+      if(adding){askDate(id,'season',sn);pending.last=+d.last}
+      else api(`/tv/${db.items[id].tid}/season/${sn}`).then(sd=>{
         for(const e of sd.episodes){if(e.air_date&&e.air_date>iso(new Date()))continue;const k=`${id}_${sn}_${e.episode_number}`;
           if(adding){db.seen[k]??=[];if(!db.seen[k].includes(when))db.seen[k].push(when)}else delete db.seen[k]}
         db.items[id].seasonDates??={};

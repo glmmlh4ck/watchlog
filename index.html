@@ -123,6 +123,13 @@ select.addbtn{text-align:center;appearance:none;-webkit-appearance:none;cursor:p
 .regbtn{width:100%;padding:20px;border-radius:20px;background:linear-gradient(90deg,#7c3aed,#a855f7);color:#fff;font-weight:800;font-size:18px;border:0;margin-top:14px;box-shadow:0 10px 28px rgba(139,92,246,.35)}
 .danger{width:100%;padding:16px;border-radius:16px;background:rgba(239,68,68,.14);color:#f87171;border:1px solid rgba(239,68,68,.4);font-weight:800;margin-top:18px}
 .sheet .stars{justify-content:flex-start}
+.addrow{display:flex;gap:10px;align-items:stretch;margin:14px 0}
+.addrow select{flex:1;min-width:0}
+.starbtn{width:64px;flex:none;border-radius:999px;background:#facc15;color:#17122b;border:0;font-size:26px;font-weight:800;cursor:pointer;line-height:1}
+.starbtn small{display:block;font-size:13px;margin-top:2px}
+.puntuar{text-align:center;letter-spacing:3px;color:var(--muted);font-weight:700;margin:6px 0}
+.bigrate{text-align:center;font-size:40px;font-weight:900;color:#facc15;margin:4px 0 16px}
+.clearrate{display:block;margin:18px auto 4px;background:none;border:0;color:#f87171;font-weight:700;font-size:17px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -253,9 +260,8 @@ async function open(id,season,dt='info',keep=false){
     }else{
       const cast=(t.credits?.cast||[]).slice(0,12);
       h+=`<div class="hero"><img src="${t.backdrop_path?`https://image.tmdb.org/t/p/w780${t.backdrop_path}`:poster(i.p)}" alt=""><div class="shade"></div><div class="meta"><div class="head"><h1>${esc(i.n)}</h1>${t.vote_average?`<span class="badge">★ ${t.vote_average.toFixed(1)}</span>`:''}</div><small>${esc(meta)}${genres?' · '+esc(genres):''}</small></div></div>
-      <p><select id="addsel" class="main addbtn" data-addsel="${id}" aria-label="Añadir a una lista"><option value="">${db.items[id]?.cine?'✓ Vista en el cine 🍿':db.items[id]?'✓ '+((db.items[id].shelf||(Object.keys(db.seen).some(k=>k.split('_')[0]==id)?'vistas':'deseadas'))=='vistas'?'Vista':'Deseada'):'+ Añadir'}</option><option value="vistas">Vista</option>${i.type=='movie'?'<option value="cine">Vista en el cine 🍿</option>':''}<option value="deseadas">Deseadas</option>${db.items[id]?'<option value="quitar">Quitar de la biblioteca</option>':''}</select></p><div id="dateask"></div>${db.items[id]&&(db.items[id].cine||db.items[id].shelf=='vistas'||Object.keys(db.seen).some(k=>k.split('_')[0]==id))?`<button class="again" id="againbtn" data-again="${id}">↻ Vista otra vez</button>`:''}
-      ${db.items[id]&&(db.items[id].cine||db.items[id].shelf=='vistas'||Object.keys(db.seen).some(k=>k.split('_')[0]==id))?`<div class="myrate"><b>Tu nota</b><div class="stars">${Array.from({length:10},(_,n)=>n+1).map(n=>`<button data-rate="${n}" data-id="${id}" class="${(db.items[id]?.rating||0)>=n?'on':''}" aria-label="Poner un ${n}">★</button>`).join('')}</div><small id="ratelabel">${db.items[id]?.rating?db.items[id].rating+'/10':'Sin nota'}</small></div>`:''}
-      <p class="overview">${esc(t.overview||'Sin descripción disponible.')}</p>
+      <div class="addrow"><select id="addsel" class="main addbtn" data-addsel="${id}" aria-label="Añadir a una lista"><option value="">${db.items[id]?.cine?'✓ Vista en el cine 🍿':db.items[id]?'✓ '+((db.items[id].shelf||(Object.keys(db.seen).some(k=>k.split('_')[0]==id)?'vistas':'deseadas'))=='vistas'?'Vista':'Deseada'):'+ Añadir'}</option><option value="vistas">Vista</option>${i.type=='movie'?'<option value="cine">Vista en el cine 🍿</option>':''}<option value="deseadas">Deseadas</option>${db.items[id]?'<option value="quitar">Quitar de la biblioteca</option>':''}</select>${starBtn(id)}</div><div id="dateask"></div><div id="ratesheet"></div>${db.items[id]&&(db.items[id].cine||db.items[id].shelf=='vistas'||Object.keys(db.seen).some(k=>k.split('_')[0]==id))?`<button class="again" id="againbtn" data-again="${id}">↻ Vista otra vez</button>`:''}
+            <p class="overview">${esc(t.overview||'Sin descripción disponible.')}</p>
       <div id="prov"></div>
       ${cast.length?`<h2>Reparto</h2><div class="cast">${cast.map(c=>`<button data-actor="${c.id}" data-from="${id}"><img src="${c.profile_path?`https://image.tmdb.org/t/p/w185${c.profile_path}`:poster(null)}" alt=""><b>${esc(c.name)}</b><br><small>${esc(c.character||'')}</small></button>`).join('')}</div>`:''}`;
       app.innerHTML=h;providers(i);
@@ -284,11 +290,19 @@ async function actor(pid,from){
   }catch(x){app.innerHTML=`<button class="backbtn" data-open="${from}">← Volver</button><p>${esc(x.message)}</p>`}
 }
 let pending=null,pickYear=new Date().getFullYear();
+const seenTitle=id=>!!db.items[id]&&(db.items[id].cine||db.items[id].shelf=='vistas'||Object.keys(db.seen).some(k=>k.split('_')[0]==id));
+const starBtn=id=>seenTitle(id)?`<button class="starbtn" data-star="${id}" aria-label="Puntuar">★${db.items[id]?.rating?`<small>${db.items[id].rating}/10</small>`:''}</button>`:'';
+const rateOptions=cur=>`<option value="">Sin nota</option>`+Array.from({length:10},(_,n)=>10-n).map(n=>`<option value="${n}" ${cur==n?'selected':''}>★ ${n}/10</option>`).join('');
+function openRate(id){const box=$('#ratesheet');if(!box)return;const it=db.items[id]||{};
+  box.innerHTML=`<div class="modal"><div class="sheet"><div class="row2"><span></span><button class="closebtn" data-closerate="1" aria-label="Cerrar">✕</button></div>
+  <p class="puntuar">PUNTUAR</p><div class="bigrate" id="bigrate">${it.rating?it.rating+'/10':'Sin nota'}</div>
+  <label>Tu nota<select id="ratesel" data-id="${id}">${rateOptions(it.rating||0)}</select></label>
+  <button class="clearrate" data-clearrate="${id}">Quitar puntuación</button></div></div>`}
 function openDayCard(k){const box=$('#pick');if(!box)return;const [id,s,e]=k.split('_'),it=db.items[id]||{};
-  const stars=Array.from({length:10},(_,n)=>`<button data-dayrate="${n+1}" data-id="${id}" class="${(it.rating||0)>n?'on':''}" aria-label="Nota ${n+1}">★</button>`).join('');
+  
   box.innerHTML=`<div class="modal"><div class="sheet"><div class="row2"><h2>${esc(it.n)}</h2><button class="closebtn" data-closeday="1" aria-label="Cerrar">✕</button></div>
   <p class="muted">${s?`Serie · T${s} E${e}`:it.type=='tv'?'Serie':'Película'} · ${sel.split('-').reverse().join('/')}</p>
-  <h3>Tu nota <span id="dayratelabel">${it.rating?it.rating+'/10':'Sin nota'}</span></h3><div class="stars">${stars}</div>
+  <label>Tu nota<select id="dayratesel" data-id="${id}">${rateOptions(it.rating||0)}</select></label>
   <button class="danger" data-del="${k}">Quitar este visionado</button></div></div>`}
 function openPick(){const box=$('#pick');if(!box)return;pickYear=month.getFullYear();
   const names=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
@@ -299,7 +313,12 @@ function openPick(){const box=$('#pick');if(!box)return;pickYear=month.getFullYe
     document.querySelectorAll('[data-monthjump]').forEach(b=>b.classList.toggle('on',pickYear==month.getFullYear()&&+b.dataset.monthjump==month.getMonth()))}}
 function askDate(id,mode,v,rating){pending={id,mode,v,rating};const box=$('#dateask');if(!box)return;
   box.innerHTML=`<div class="modal" data-canceldate="1"><div class="sheet"><b>¿Cuándo la viste?</b><input id="askdate" type="date" value="${iso(new Date())}" max="${iso(new Date())}"><div class="row"><button class="main" data-savedate="1">Guardar</button><button data-canceldate="1">Cancelar</button></div></div></div>`}
-document.onchange=e=>{const s=e.target.closest('[data-addsel]');if(!s||!s.value)return;const id=s.dataset.addsel,v=s.value;
+document.onchange=e=>{
+  if(e.target.id=='ratesel'||e.target.id=='dayratesel'){const it=db.items[e.target.dataset.id];
+    if(it&&seenTitle(e.target.dataset.id)){if(e.target.value)it.rating=+e.target.value;else delete it.rating;save();
+      const br=$('#bigrate');if(br)br.textContent=it.rating?it.rating+'/10':'Sin nota';
+      const sb=$('.starbtn');if(sb)sb.innerHTML='★'+(it.rating?`<small>${it.rating}/10</small>`:'')}return}
+  const s=e.target.closest('[data-addsel]');if(!s||!s.value)return;const id=s.dataset.addsel,v=s.value;
   if(v=='quitar'){if(!confirm('¿Quitarla de tu biblioteca y borrar su historial?')){s.value='';return}found[id]=db.items[id];delete db.items[id];for(const k in db.seen)if(k.split('_')[0]==id)delete db.seen[k];save();s.options[0].textContent='+ Añadir';s.querySelector('[value=quitar]')?.remove()}
   else if(v=='deseadas'){db.items[id]??=found[id];db.items[id].shelf='deseadas';db.items[id].cine=false;db.items[id].cineDates=[];db.items[id].rating=0;
     if(db.items[id].type=='movie')delete db.seen[id];
@@ -330,7 +349,7 @@ document.onclick=e=>{
     const s=$('#addsel');if(s){s.options[0].textContent=db.items[id].cine?'✓ Vista en el cine 🍿':'✓ Vista';
       if(!s.querySelector('[value=quitar]'))s.add(new Option('Quitar de la biblioteca','quitar'))}
     if(!$('#againbtn'))$('#dateask').insertAdjacentHTML('afterend',`<button class="again" id="againbtn" data-again="${id}">↻ Vista otra vez</button>`);
-    if(!$('.myrate'))$('#againbtn').insertAdjacentHTML('afterend',`<div class="myrate"><b>Tu nota</b><div class="stars">${Array.from({length:10},(_,n)=>n+1).map(n=>`<button data-rate="${n}" data-id="${id}" class="${(db.items[id]?.rating||0)>=n?'on':''}" aria-label="Poner un ${n}">★</button>`).join('')}</div><small id="ratelabel">${db.items[id]?.rating?db.items[id].rating+'/10':'Sin nota'}</small></div>`);
+    if(!$('.starbtn'))$('#addsel').insertAdjacentHTML('afterend',starBtn(id));
     $('#dateask').innerHTML=`<div class="toast">✓ Apuntada el ${date.split('-').reverse().join('/')}${mode=='again'?' otra vez':''}.</div>`;
     setTimeout(()=>{if($('#dateask .toast'))$('#dateask').innerHTML=''},2500)}
   else if(d.actor)actor(d.actor,d.from);
@@ -340,10 +359,12 @@ document.onclick=e=>{
     else if(d.see){const id=d.id||d.see;db.items[id]??=found[id];const adding=!(db.seen[d.see]||[]).includes(when);toggle(d.see);
     if(d.final){db.items[id].finalDates??=[];db.items[id].finalDates=adding?[...new Set([...db.items[id].finalDates,when])]:db.items[id].finalDates.filter(x=>x!=when);save()}
     open(id,d.s?+d.s:undefined,d.s?'episodios':'info',true)}
+  else if(d.star)openRate(d.star);
+  else if(d.closerate){const b=$('#ratesheet');if(b)b.innerHTML=''}
+  else if(d.clearrate){const it=db.items[d.clearrate];if(it){delete it.rating;save();
+    const s=$('#ratesel');if(s)s.value='';const br=$('#bigrate');if(br)br.textContent='Sin nota';
+    const sb=$('.starbtn');if(sb)sb.innerHTML='★'}}
   else if(d.daycard)openDayCard(d.daycard);
-  else if(d.dayrate){const it=db.items[d.id];if(it){const n=+d.dayrate;if(it.rating==n)delete it.rating;else it.rating=n;save();
-    document.querySelectorAll('[data-dayrate]').forEach(b=>b.classList.toggle('on',(it.rating||0)>=+b.dataset.dayrate));
-    const lb=$('#dayratelabel');if(lb)lb.textContent=it.rating?it.rating+'/10':'Sin nota'}}
   else if(d.pickmonth)openPick();
   else if(d.closeday)views.diario();
   else if(d.closepick){const p=$('#pick');if(p)p.innerHTML=''}

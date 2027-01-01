@@ -209,7 +209,7 @@ async function open(id,season,dt='info',keep=false){
     }else{
       const cast=(t.credits?.cast||[]).slice(0,12);
       h+=`<div class="hero"><img src="${t.backdrop_path?`https://image.tmdb.org/t/p/w780${t.backdrop_path}`:poster(i.p)}" alt=""><div class="shade"></div><div class="meta"><div class="head"><h1>${esc(i.n)}</h1>${t.vote_average?`<span class="badge">★ ${t.vote_average.toFixed(1)}</span>`:''}</div><small>${esc(meta)}${genres?' · '+esc(genres):''}</small></div></div>
-      <p><select id="addsel" class="main addbtn" data-addsel="${id}" aria-label="Añadir a una lista"><option value="">${db.items[id]?.cine?'✓ Vista en el cine 🍿':db.items[id]?'✓ En '+((db.items[id].shelf||(Object.keys(db.seen).some(k=>k.split('_')[0]==id)?'vistas':'deseadas'))=='vistas'?'Vistas':'Deseadas'):'+ Añadir'} ⌄</option><option value="vistas">Vista</option>${i.type=='movie'?'<option value="cine">Vista en el cine 🍿</option>':''}<option value="deseadas">Deseadas</option>${db.items[id]?'<option value="quitar">Quitar de la biblioteca</option>':''}</select></p>
+      <p><select id="addsel" class="main addbtn" data-addsel="${id}" aria-label="Añadir a una lista"><option value="">${db.items[id]?.cine?'✓ Vista en el cine 🍿':db.items[id]?'✓ En '+((db.items[id].shelf||(Object.keys(db.seen).some(k=>k.split('_')[0]==id)?'vistas':'deseadas'))=='vistas'?'Vistas':'Deseadas'):'+ Añadir'}</option><option value="vistas">Vista</option>${i.type=='movie'?'<option value="cine">Vista en el cine 🍿</option>':''}<option value="deseadas">Deseadas</option>${db.items[id]?'<option value="quitar">Quitar de la biblioteca</option>':''}</select></p>
       <p class="overview">${esc(t.overview||'Sin descripción disponible.')}</p>
       <div id="prov"></div>
       ${cast.length?`<h2>Reparto</h2><div class="cast">${cast.map(c=>`<button data-actor="${c.id}" data-from="${id}"><img src="${c.profile_path?`https://image.tmdb.org/t/p/w185${c.profile_path}`:poster(null)}" alt=""><b>${esc(c.name)}</b><br><small>${esc(c.character||'')}</small></button>`).join('')}</div>`:''}`;
@@ -239,10 +239,10 @@ async function actor(pid,from){
   }catch(x){app.innerHTML=`<button class="backbtn" data-open="${from}">← Volver</button><p>${esc(x.message)}</p>`}
 }
 document.onchange=e=>{const s=e.target.closest('[data-addsel]');if(!s||!s.value)return;const id=s.dataset.addsel,v=s.value;
-  if(v=='quitar'){if(!confirm('¿Quitarla de tu biblioteca y borrar su historial?')){s.value='';return}found[id]=db.items[id];delete db.items[id];for(const k in db.seen)if(k.split('_')[0]==id)delete db.seen[k];save();s.options[0].textContent='+ Añadir ⌄';s.querySelector('[value=quitar]')?.remove()}
+  if(v=='quitar'){if(!confirm('¿Quitarla de tu biblioteca y borrar su historial?')){s.value='';return}found[id]=db.items[id];delete db.items[id];for(const k in db.seen)if(k.split('_')[0]==id)delete db.seen[k];save();s.options[0].textContent='+ Añadir';s.querySelector('[value=quitar]')?.remove()}
   else{db.items[id]??=found[id];db.items[id].shelf=v=='deseadas'?'deseadas':'vistas';db.items[id].cine=v=='cine';
     if(db.items[id].type=='movie'){if(v!='deseadas')db.seen[id]??=[iso(new Date())];else delete db.seen[id]}
-    save();s.options[0].textContent=(v=='cine'?'✓ Vista en el cine 🍿':'✓ En '+(v=='vistas'?'Vistas':'Deseadas'))+' ⌄';
+    save();s.options[0].textContent=(v=='cine'?'✓ Vista en el cine 🍿':'✓ En '+(v=='vistas'?'Vistas':'Deseadas'));
     if(!s.querySelector('[value=quitar]'))s.add(new Option('Quitar de la biblioteca','quitar'))}
   s.value=''};
 document.onclick=e=>{

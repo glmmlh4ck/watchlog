@@ -178,7 +178,8 @@ const poster=p=>p?`https://image.tmdb.org/t/p/w185${p}`:'data:image/gif;base64,R
 function item(x,type){const id=type+x.id;return {id,tid:x.id,type,n:x.name||x.title,p:x.poster_path,y:(x.first_air_date||x.release_date||'').slice(0,4),v:x.vote_average,a:iso(new Date())}}
 const card=i=>`<button class="item" data-open="${i.id}"><span class="poster"><img src="${poster(i.p)}" alt="">${i.v?`<span class="rate">★ ${i.v.toFixed(1)}</span>`:''}${db.items[i.id]?.cine?'<span class="cine">🍿</span>':''}${db.items[i.id]?.rating?`<span class="urate">★ ${db.items[i.id].rating}</span>`:''}</span><div>${esc(i.n)}</div><small>${i.y||''}</small></button>`;
 const cards=list=>`<div class="grid">${list.map(card).join('')}</div>`;
-const rowCards=list=>`<div class="grid3">${list.map(card).join('')}</div>`;
+const posterCard=i=>`<button class="item" data-open="${i.id}" aria-label="${esc(i.n)}"><span class="poster"><img src="${poster(i.p)}" alt="">${i.v?`<span class="rate">★ ${i.v.toFixed(1)}</span>`:''}${db.items[i.id]?.cine?'<span class="cine">🍿</span>':''}${db.items[i.id]?.rating?`<span class="urate">★ ${db.items[i.id].rating}</span>`:''}</span></button>`;
+const rowCards=list=>`<div class="grid3">${list.map(posterCard).join('')}</div>`;
 let found={};
 const views={
   async inicio(){app.innerHTML=`<div class="head"><h1>Hola,<br>¿qué vemos hoy?</h1><span><button data-tab="buscar" aria-label="Buscar">${ic(I.buscar)}</button><button data-tab="perfil" aria-label="Perfil">${ic(I.perfil)}</button></span></div><div id="home">Cargando…</div>`;

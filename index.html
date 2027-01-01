@@ -158,6 +158,10 @@ select.addbtn{text-align:center;appearance:none;-webkit-appearance:none;cursor:p
 .urate.up{bottom:34px}
 .seasonrow{display:flex;gap:10px;align-items:center;margin-top:10px}
 .seasonrow .season{margin-top:0;flex:1}
+.posters{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-height:60vh;overflow-y:auto;margin-top:14px}
+.posters button{padding:0;border:3px solid transparent;border-radius:14px;overflow:hidden;background:none}
+.posters button.on{border-color:var(--green)}
+.posters img{width:100%;aspect-ratio:2/3;object-fit:cover;display:block}
 </style>
 </head>
 <body>
@@ -265,7 +269,7 @@ const views={
 };
 const ic=p=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`;
 const I={inicio:'M3 11l9-8 9 8v10H3z',buscar:'M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4',diario:'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',biblio:'M12 20S3 14 3 8a4.500 4.500 0 019-2 4.500 4.500 0 019 2c0 6-9 12-9 12z',perfil:'M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c1-8 15-8 16 0'};
-let navLock=false,lastNav='';
+let navLock=false,lastNav='',posterOpts=[];
 const pushNav=s=>{const k=JSON.stringify(s);if(navLock||k==lastNav)return;lastNav=k;try{history.pushState(s,'')}catch{}};
 function go(t,push=true){tab=t;if(push)pushNav({v:t});$('#nav').innerHTML=[['inicio','Inicio'],['buscar','Descubrir'],['diario','Diario'],['biblio','Biblioteca'],['perfil','Perfil']].map(([k,n])=>`<button data-tab="${k}" class="${k==t?'cur':''}">${ic(I[k])}<br>${n}</button>`).join('');views[t]()}
 const pills=(a,o,cur)=>`<div class="pills">${o.map(([v,n])=>`<button class="pill ${v==cur?'on':''}" data-${a}="${v}">${n}</button>`).join('')}</div>`;
@@ -278,7 +282,7 @@ async function open(id,season,dt='info',keep=false){
   const i=db.items[id]||found[id],y=keep?scrollY:0;tab='ficha';if(!keep)pushNav({v:'ficha',id,dt});
   if(!keep){app.innerHTML='<p>Cargando…</p>';scrollTo(0,0)}
   try{
-    const t=await api(`/${i.type}/${i.tid}`,{append_to_response:'credits,similar'});
+    const t=await api(`/${i.type}/${i.tid}`,{append_to_response:'credits,similar,images',include_image_language:'es,en,null'});
     const year=(t.first_air_date||t.release_date||'').slice(0,4);
     const meta=[year,i.type=='tv'&&t.number_of_seasons?`${t.number_of_seasons} temporada${t.number_of_seasons>1?'s':''}`:'',i.type=='movie'&&t.runtime?`${t.runtime} min`:''].filter(Boolean).join(' · ');
     const genres=(t.genres||[]).map(g=>g.name).join(' · ');
@@ -301,9 +305,10 @@ async function open(id,season,dt='info',keep=false){
       h+=`<div class="hero"><img src="${t.backdrop_path?`https://image.tmdb.org/t/p/w780${t.backdrop_path}`:poster(i.p)}" alt=""><div class="shade"></div><div class="meta"><div class="head"><h1>${esc(i.n)}</h1>${t.vote_average?`<span class="badge">★ ${t.vote_average.toFixed(1)}</span>`:''}</div><small>${esc(meta)}${genres?' · '+esc(genres):''}</small></div></div>
       <div class="addrow"><select id="addsel" class="main addbtn" data-addsel="${id}" aria-label="Añadir a una lista"><option value="">${db.items[id]?.cine?'✓ Vista en el cine 🍿':db.items[id]?'✓ '+((db.items[id].shelf||(Object.keys(db.seen).some(k=>k.split('_')[0]==id)?'vistas':'deseadas'))=='vistas'?'Vista':'Deseada'):'+ Añadir'}</option><option value="vistas">Vista</option>${i.type=='movie'?'<option value="cine">Vista en el cine 🍿</option>':''}<option value="deseadas">Deseadas</option>${db.items[id]?'<option value="quitar">Quitar de la biblioteca</option>':''}</select>${starBtn(id)}</div><div id="dateask"></div><div id="ratesheet"></div>${db.items[id]&&(db.items[id].cine||db.items[id].shelf=='vistas'||Object.keys(db.seen).some(k=>k.split('_')[0]==id))?`<button class="again" id="againbtn" data-again="${id}">↻ Vista otra vez</button><p class="seencount" id="seencount">${seenLabel(id)}</p>`:''}
             <p class="overview">${esc(t.overview||'Sin descripción disponible.')}</p>
+      ${t.images?.posters?.length>1?`<button data-posters="${id}">🖼 Cambiar portada</button>`:''}
       <div id="prov"></div>
       ${cast.length?`<h2>Reparto</h2><div class="cast">${cast.map(c=>`<button data-actor="${c.id}" data-from="${id}"><img src="${c.profile_path?`https://image.tmdb.org/t/p/w185${c.profile_path}`:poster(null)}" alt=""><b>${esc(c.name)}</b><br><small>${esc(c.character||'')}</small></button>`).join('')}</div>`:''}${t.similar?.results?.length?`<h2>Similares</h2>${strip(t.similar,i.type)}`:''}`;
-      app.innerHTML=h;providers(i);
+      app.innerHTML=h;providers(i);posterOpts=t.images?.posters||[];
     }
     const w=$('#when');if(w)w.onchange=e=>{when=e.target.value||iso(new Date());open(id,season,dt,true)};
     if(keep)scrollTo(0,y);
@@ -423,7 +428,12 @@ document.onclick=e=>{
     if(!$('.starbtn'))$('#addsel').insertAdjacentHTML('afterend',starBtn(id));
     $('#dateask').innerHTML=`<div class="toast">✓ Apuntada${date?' el '+date.split('-').reverse().join('/'):' sin fecha'}${mode=='again'?' otra vez':''}.</div>`;
     setTimeout(()=>{if($('#dateask .toast'))$('#dateask').innerHTML=''},2500)}}
-  else if(d.actor)actor(d.actor,d.from);
+  else if(d.posters){const id=d.posters,cur=(db.items[id]||found[id])?.p;
+      $('#dateask').innerHTML=`<div class="modal"><div class="sheet"><b>Elige portada</b><div class="posters">${posterOpts.map(p=>`<button data-pickposter="${p.file_path}" data-id="${id}" class="${p.file_path==cur?'on':''}"><img src="https://image.tmdb.org/t/p/w185${p.file_path}" alt=""></button>`).join('')}</div><div class="row"><button data-canceldate="1">Cerrar</button></div></div></div>`}
+    else if(d.pickposter){const id=d.id;if(db.items[id])db.items[id].p=d.pickposter;if(found[id])found[id].p=d.pickposter;save();
+      $('#dateask').innerHTML='<div class="toast">✓ Portada cambiada.</div>';
+      setTimeout(()=>{if($('#dateask .toast'))$('#dateask').innerHTML=''},2000)}
+    else if(d.actor)actor(d.actor,d.from);
   else if(d.dtab)open(d.id,undefined,d.dtab);
   else if(d.open){if(tab!='buscar')when=iso(new Date());open(d.open)}
   else if(d.seasonall!==undefined){const id=d.id,sn=+d.seasonall;db.items[id]??=found[id];

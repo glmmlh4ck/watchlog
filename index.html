@@ -113,6 +113,14 @@ select.addbtn{text-align:center;appearance:none;-webkit-appearance:none;cursor:p
 .months button.on{background:#8b5cf6;color:#fff;border-color:#8b5cf6}
 .sheet .row2{display:flex;align-items:center;justify-content:space-between}
 .closebtn{width:48px;height:48px;border-radius:14px;font-size:18px;flex:none}
+.watchcard{display:flex;gap:16px;align-items:center;background:var(--card);border:1px solid #ffffff14;border-radius:24px;padding:16px;margin:12px 0}
+.watchcard.hl-cine{outline:2px solid #b49af5;background:rgba(180,154,245,.16)}
+.watchcard.hl-final{outline:2px solid #f5c542;background:rgba(245,197,66,.13)}
+.watchcard img{width:64px;height:92px;object-fit:cover;border-radius:16px;flex:none}
+.watchmain{flex:1;display:flex;gap:16px;align-items:center;background:none;border:0;color:inherit;text-align:left;padding:0;min-width:0}
+.watchcard b{font-size:20px;display:block}
+.watchcard small{color:var(--muted);font-size:15px}
+.regbtn{width:100%;padding:20px;border-radius:20px;background:linear-gradient(90deg,#7c3aed,#a855f7);color:#fff;font-weight:800;font-size:18px;border:0;margin-top:14px;box-shadow:0 10px 28px rgba(139,92,246,.35)}
 </style>
 </head>
 <body>
@@ -184,8 +192,10 @@ const views={
     for(let d=1;d<=n;d++){const f=iso(new Date(y,m,d)),l=by[f]||[],i=l.length&&db.items[l[0].split('_')[0]];
       const cineDay=l.some(k=>isCine(k,f)),finalDay=l.some(k=>isFinal(k,f));
       h+=`<button class="day ${f==sel?'sel':''} ${cineDay?'cineday':''} ${finalDay?'finalday':''}" data-day="${f}" >${d}${i?`<img src="${poster(i.p)}" alt="${esc(i.n)}">`:''}${l.length>1?`<small>+${l.length-1}</small>`:''}</button>`}
-    const list=(by[sel]||[]).map(k=>{const [id,s,e]=k.split('_'),cine=isCine(k,sel),fin=isFinal(k,sel);return `<div class="row ${cine?'hl-cine':''} ${fin?'hl-final':''}"><span>${esc(db.items[id]?.n)} <small>${s?`T${s} E${e}`:db.items[id]?.type=='tv'?'Serie':'Película'}${cine?' · 🍿 En el cine':''}${fin?' · 🏁 Último episodio':''}</small></span><button class="off" data-del="${k}">Quitar</button></div>`}).join('');
-    app.innerHTML=`<h1>Diario</h1><div class="calhead"><button class="arrowbtn" data-month="-1" aria-label="Mes anterior">‹</button><button class="monthtitle" data-pickmonth="1">${month.toLocaleDateString('es-ES',{month:'long',year:'numeric'})} ▾</button><button class="arrowbtn" data-month="1" aria-label="Mes siguiente">›</button></div><div id="pick"></div><div class="cal">${h}</div><h2>${sel.split('-').reverse().join('/')}</h2>${list||'<p>Nada apuntado este día.</p>'}<button class="main" data-log="1">+ Registrar lo que vi el ${sel.split('-').reverse().join('/')}</button>`},
+    const list=(by[sel]||[]).map(k=>{const [id,s,e]=k.split('_'),it=db.items[id]||{},cine=isCine(k,sel),fin=isFinal(k,sel);
+      const sub=[s?`Serie · T${s} E${e}`:it.type=='tv'?'Serie':'Película',cine?'🍿 En el cine':'',fin?'🏁 Último episodio':'',it.rating?`★ Tu nota ${it.rating}/10`:''].filter(Boolean).join(' · ');
+      return `<div class="watchcard ${cine?'hl-cine':''} ${fin?'hl-final':''}"><button class="watchmain" data-open="${id}">${it.p?`<img src="${poster(it.p)}" alt="">`:''}<span><b>${esc(it.n)}</b><small>${sub}</small></span></button><button class="off" data-del="${k}">Quitar</button></div>`}).join('');
+    app.innerHTML=`<h1>Diario</h1><div class="calhead"><button class="arrowbtn" data-month="-1" aria-label="Mes anterior">‹</button><button class="monthtitle" data-pickmonth="1">${month.toLocaleDateString('es-ES',{month:'long',year:'numeric'})} ▾</button><button class="arrowbtn" data-month="1" aria-label="Mes siguiente">›</button></div><div id="pick"></div><div class="cal">${h}</div><h2>${sel.split('-').reverse().join('/')}</h2>${list||'<p>Nada apuntado este día.</p>'}<button class="regbtn" data-log="1">+ Registrar visionado el ${sel.split('-').reverse().join('/')}</button>`},
   perfil(){const all=Object.entries(db.seen),ep=all.filter(([k])=>k.includes('_')).length;
     const dates=all.flatMap(a=>a[1]),days=new Set(dates),mv=all.filter(([k])=>!k.includes('_')&&db.items[k]?.type=='movie').length,rew=all.filter(([k])=>!k.includes('_')).reduce((t,[,v])=>t+Math.max(0,v.length-1),0);
     let streak=0;const d=new Date();if(!days.has(iso(d)))d.setDate(d.getDate()-1);while(days.has(iso(d))){streak++;d.setDate(d.getDate()-1)}

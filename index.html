@@ -72,6 +72,10 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px;margin-bottom:16px}
 .fgrid label{font-weight:700;display:grid;gap:6px}
 .fgrid select{width:100%;padding:12px 14px;border-radius:16px}
+.poster{position:relative;display:block}
+.rate{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.8);color:#fff;padding:3px 8px;border-radius:8px;font-weight:800;font-size:13px}
+select.addbtn{text-align:center;appearance:none;-webkit-appearance:none;cursor:pointer}
+#addsel option{color:var(--ink);background:var(--bg)}
 </style>
 </head>
 <body>
@@ -95,7 +99,7 @@ async function api(path,q={}){
 }
 const poster=p=>p?`https://image.tmdb.org/t/p/w185${p}`:'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
 function item(x,type){const id=type+x.id;return {id,tid:x.id,type,n:x.name||x.title,p:x.poster_path,y:(x.first_air_date||x.release_date||'').slice(0,4),v:x.vote_average,a:iso(new Date())}}
-const cards=list=>`<div class="grid">${list.map(i=>`<button class="item" data-open="${i.id}"><img src="${poster(i.p)}" alt=""><div>${esc(i.n)}</div><small>${i.v?'★ '+i.v.toFixed(1)+' ':''}${i.y||''}</small></button>`).join('')}</div>`;
+const cards=list=>`<div class="grid">${list.map(i=>`<button class="item" data-open="${i.id}"><span class="poster"><img src="${poster(i.p)}" alt="">${i.v?`<span class="rate">★ ${i.v.toFixed(1)}</span>`:''}</span><div>${esc(i.n)}</div><small>${i.y||''}</small></button>`).join('')}</div>`;
 let found={};
 const views={
   async inicio(){app.innerHTML=`<div class="head"><h1>Hola,<br>¿qué vemos hoy?</h1><span><button data-tab="buscar" aria-label="Buscar">${ic(I.buscar)}</button><button data-tab="perfil" aria-label="Perfil">${ic(I.perfil)}</button></span></div><div id="home">Cargando…</div>`;
@@ -175,7 +179,6 @@ async function open(id,season,dt='info',keep=false){
     let h=`<div class="dtabs"><button class="${dt=='info'?'cur':''}" data-dtab="info" data-id="${id}">Info</button>${i.type=='tv'?`<button class="${dt=='episodios'?'cur':''}" data-dtab="episodios" data-id="${id}">Episodios</button>`:''}</div>`;
     if(dt=='episodios'&&i.type=='tv'){
       const s=season??t.seasons.find(x=>x.season_number>0)?.season_number??0;
-      h+=`<p><label>Fecha en que lo viste <input id="when" type="date" value="${when}"></label></p>`;
       for(const x of t.seasons){
         const openS=x.season_number==s;
         h+=`<button class="season" data-season="${x.season_number}" data-cur="${s}" data-id="${id}"><b>${x.season_number==0?'Especiales':'Temporada '+x.season_number}</b><small>${x.episode_count} episodios ${openS?'⌃':'⌄'}</small></button>`;
@@ -189,8 +192,7 @@ async function open(id,season,dt='info',keep=false){
     }else{
       const cast=(t.credits?.cast||[]).slice(0,12);
       h+=`<div class="hero"><img src="${t.backdrop_path?`https://image.tmdb.org/t/p/w780${t.backdrop_path}`:poster(i.p)}" alt=""><div class="shade"></div><div class="meta"><div class="head"><h1>${esc(i.n)}</h1>${t.vote_average?`<span class="badge">★ ${t.vote_average.toFixed(1)}</span>`:''}</div><small>${esc(meta)}${genres?' · '+esc(genres):''}</small></div></div>
-      <p><button class="main addbtn" id="addbtn" data-add="${id}">${db.items[id]?'✓ En '+((db.items[id].shelf||(Object.keys(db.seen).some(k=>k.split('_')[0]==id)?'vistas':'deseadas'))=='vistas'?'Vistas':'Deseadas'):'+ Añadir'}</button></p>
-      <div class="addmenu" id="addmenu" hidden><button data-choose="vistas" data-id="${id}">Vista</button><button data-choose="deseadas" data-id="${id}">Deseadas</button><button id="quitbtn" data-choose="quitar" data-id="${id}" ${db.items[id]?'':'hidden'}>Quitar de la biblioteca</button></div>
+      <p><select id="addsel" class="main addbtn" data-addsel="${id}" aria-label="Añadir a una lista"><option value="">${db.items[id]?'✓ En '+((db.items[id].shelf||(Object.keys(db.seen).some(k=>k.split('_')[0]==id)?'vistas':'deseadas'))=='vistas'?'Vistas':'Deseadas'):'+ Añadir'} ⌄</option><option value="vistas">Vista</option><option value="deseadas">Deseadas</option>${db.items[id]?'<option value="quitar">Quitar de la biblioteca</option>':''}</select></p>
       <p class="overview">${esc(t.overview||'Sin descripción disponible.')}</p>
       <div id="prov"></div>
       ${cast.length?`<h2>Reparto</h2><div class="cast">${cast.map(c=>`<div><img src="${c.profile_path?`https://image.tmdb.org/t/p/w185${c.profile_path}`:poster(null)}" alt=""><b>${esc(c.name)}</b><br><small>${esc(c.character||'')}</small></div>`).join('')}</div>`:''}`;
@@ -200,6 +202,13 @@ async function open(id,season,dt='info',keep=false){
     if(keep)scrollTo(0,y);
   }catch(x){app.innerHTML=`<h1>${esc(i.n)}</h1><p>${esc(x.message)}</p>`}
 }
+document.onchange=e=>{const s=e.target.closest('[data-addsel]');if(!s||!s.value)return;const id=s.dataset.addsel,v=s.value;
+  if(v=='quitar'){if(!confirm('¿Quitarla de tu biblioteca y borrar su historial?')){s.value='';return}found[id]=db.items[id];delete db.items[id];for(const k in db.seen)if(k.split('_')[0]==id)delete db.seen[k];save();s.options[0].textContent='+ Añadir ⌄';s.querySelector('[value=quitar]')?.remove()}
+  else{db.items[id]??=found[id];db.items[id].shelf=v;
+    if(db.items[id].type=='movie'){if(v=='vistas')db.seen[id]??=[iso(new Date())];else delete db.seen[id]}
+    save();s.options[0].textContent='✓ En '+(v=='vistas'?'Vistas':'Deseadas')+' ⌄';
+    if(!s.querySelector('[value=quitar]'))s.add(new Option('Quitar de la biblioteca','quitar'))}
+  s.value=''};
 document.onclick=e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.tab){if(d.tab=='buscar')when=iso(new Date());go(d.tab)}
@@ -210,14 +219,7 @@ document.onclick=e=>{
   else if(d.dtab)open(d.id,undefined,d.dtab);
   else if(d.open){if(tab!='buscar')when=iso(new Date());open(d.open)}
   else if(d.season)open(d.id,+d.season==+d.cur?-1:+d.season,'episodios',true);
-  else if(d.add){const m=$('#addmenu');m.hidden=!m.hidden}
-  else if(d.choose){const id=d.id;
-    if(d.choose=='quitar'){if(!confirm('¿Quitarla de tu biblioteca y borrar su historial?'))return;found[id]=db.items[id];delete db.items[id];for(const k in db.seen)if(k.split('_')[0]==id)delete db.seen[k];save();$('#addbtn').textContent='+ Añadir';$('#quitbtn').hidden=true}
-    else{db.items[id]??=found[id];db.items[id].shelf=d.choose;
-      if(db.items[id].type=='movie'){if(d.choose=='vistas')db.seen[id]??=[iso(new Date())];else delete db.seen[id]}
-      save();$('#addbtn').textContent='✓ En '+(d.choose=='vistas'?'Vistas':'Deseadas');$('#quitbtn').hidden=false}
-    $('#addmenu').hidden=true}
-  else if(d.see){const id=d.id||d.see;db.items[id]??=found[id];toggle(d.see);open(id,d.s?+d.s:undefined,d.s?'episodios':'info',true)}
+    else if(d.see){const id=d.id||d.see;db.items[id]??=found[id];toggle(d.see);open(id,d.s?+d.s:undefined,d.s?'episodios':'info',true)}
   else if(d.month){month=new Date(month.getFullYear(),month.getMonth()+ +d.month,1);views.diario()}
   else if(d.day){sel=d.day;views.diario()}
   else if(d.del){db.seen[d.del]=db.seen[d.del].filter(x=>x!=sel);if(!db.seen[d.del].length)delete db.seen[d.del];save();views.diario()}

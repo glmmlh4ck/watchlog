@@ -223,6 +223,7 @@ const views={
   biblio(){const groups={},last=id=>Object.entries(db.seen).filter(([k])=>k.split('_')[0]==id).flatMap(a=>a[1]).sort().pop();
     for(const i of Object.values(db.items)){const d=last(i.id),vista=i.shelf?i.shelf=='vistas':!!d;if(vista!=(shelf=='vistas'))continue;
       const seasons=vista&&i.type=='tv'?Object.entries(i.seasonDates||{}):[];
+      if(vista&&i.type=='tv'&&!seasons.length&&!(db.seen[i.id]||[]).length)continue;
       if(seasons.length){for(const [sn,dd] of seasons){const y=dd?dd.slice(0,4):'Sin fecha',m=dd?+dd.slice(5,7):0;
           ((groups[y]??={})[m]??=[]).push({i,d:dd,season:sn})}}
       else{const dates=vista&&(db.seen[i.id]||[]).length?db.seen[i.id]:[d||''];

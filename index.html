@@ -85,6 +85,11 @@ select.addbtn{text-align:center;appearance:none;-webkit-appearance:none;cursor:p
 .actorhead{display:flex;gap:14px;align-items:center}
 .actorhead img{width:84px;aspect-ratio:2/3;object-fit:cover;border-radius:14px}
 .backbtn{background:none;border:0;color:var(--acc);font-weight:700;padding:0 0 12px;cursor:pointer}
+.again{background:#b49af5;color:#17122b;width:100%;padding:16px;border:0;border-radius:999px;font-weight:800;cursor:pointer;margin-top:10px}
+.dateask{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-top:10px;display:grid;gap:10px}
+.dateask .row{display:flex;gap:10px}
+.dateask input{flex:1;min-width:0}
+.dateask button{flex:1}
 </style>
 </head>
 <body>
@@ -153,10 +158,10 @@ const views={
     let h=['L','M','X','J','V','S','D'].map(d=>`<small>${d}</small>`).join('')+'<span></span>'.repeat(blank);
     for(let d=1;d<=n;d++){const f=iso(new Date(y,m,d)),l=by[f]||[],i=l.length&&db.items[l[0].split('_')[0]];
       h+=`<button class="day ${f==sel?'sel':''}" data-day="${f}">${d}${i?`<img src="${poster(i.p)}" alt="${esc(i.n)}">`:''}${l.length>1?`<small>+${l.length-1}</small>`:''}</button>`}
-    const list=(by[sel]||[]).map(k=>{const [id,s,e]=k.split('_');return `<div class="row"><span>${esc(db.items[id]?.n)} <small>${s?`T${s} E${e}`:'Película'}</small></span><button class="off" data-del="${k}">Quitar</button></div>`}).join('');
+    const list=(by[sel]||[]).map(k=>{const [id,s,e]=k.split('_');return `<div class="row"><span>${esc(db.items[id]?.n)} <small>${s?`T${s} E${e}`:db.items[id]?.type=='tv'?'Serie':'Película'}</small></span><button class="off" data-del="${k}">Quitar</button></div>`}).join('');
     app.innerHTML=`<h1>Diario</h1><div class="row"><button data-month="-1">Anterior</button><b>${month.toLocaleDateString('es-ES',{month:'long',year:'numeric'})}</b><button data-month="1">Siguiente</button></div><div class="cal">${h}</div><h2>${sel.split('-').reverse().join('/')}</h2>${list||'<p>Nada apuntado este día.</p>'}<button class="main" data-log="1">+ Registrar lo que vi el ${sel.split('-').reverse().join('/')}</button>`},
   perfil(){const all=Object.entries(db.seen),ep=all.filter(([k])=>k.includes('_')).length;
-    const dates=all.flatMap(a=>a[1]),days=new Set(dates),mv=all.length-ep;
+    const dates=all.flatMap(a=>a[1]),days=new Set(dates),mv=all.filter(([k])=>!k.includes('_')&&db.items[k]?.type=='movie').length,rew=all.filter(([k])=>!k.includes('_')).reduce((t,[,v])=>t+Math.max(0,v.length-1),0);
     let streak=0;const d=new Date();if(!days.has(iso(d)))d.setDate(d.getDate()-1);while(days.has(iso(d))){streak++;d.setDate(d.getDate()-1)}
     const hours=Math.round(all.reduce((t,[k,v])=>t+v.length*(k.includes('_')?45:110),0)/60);
     const cine=Object.values(db.items).filter(i=>i.cine).length;
@@ -164,7 +169,7 @@ const views={
     const max=Math.max(1,...months.map(m=>m[1])),per={};
     for(const [k,v] of all)if(k.includes('_')){const id=k.split('_')[0];per[id]=(per[id]||0)+v.length}
     const top=Object.entries(per).sort((a,b)=>b[1]-a[1]).slice(0,5);
-    app.innerHTML=`<h1>Perfil</h1><div class="stats">${[[ep,'episodios vistos'],[mv,'películas vistas'],[cine,`vistas en el cine 🍿${mv?' · '+Math.round(cine/mv*100)+'% de tus pelis':''}`],['≈ '+hours+' h','de visionado (estimado)'],[days.size,'días con algo visto'],[streak,'días de racha'],[Object.values(db.items).filter(i=>i.shelf?i.shelf=='deseadas':!all.some(([k])=>k.split('_')[0]==i.id)).length,'en Deseadas']].map(([n,t])=>`<div><b>${n}</b>${t}</div>`).join('')}</div>
+    app.innerHTML=`<h1>Perfil</h1><div class="stats">${[[ep,'episodios vistos'],[mv,'películas vistas'],[cine,`vistas en el cine 🍿${mv?' · '+Math.round(cine/mv*100)+'% de tus pelis':''}`],[rew,'vistas otra vez ↻'],['≈ '+hours+' h','de visionado (estimado)'],[days.size,'días con algo visto'],[streak,'días de racha'],[Object.values(db.items).filter(i=>i.shelf?i.shelf=='deseadas':!all.some(([k])=>k.split('_')[0]==i.id)).length,'en Deseadas']].map(([n,t])=>`<div><b>${n}</b>${t}</div>`).join('')}</div>
     <h2>Últimos 12 meses</h2><div class="bars">${months.map(([m,n])=>`<div><small>${n||''}</small><i style="height:${n/max*90}px"></i><small>${m}</small></div>`).join('')}</div>
     <h2>Tus series más vistas</h2>${top.map(([id,n])=>`<div class="row"><span>${esc(db.items[id]?.n)}</span><small>${n} episodios</small></div>`).join('')||'<p>Marca episodios y aparecerán aquí.</p>'}
     <h2>Clave de TMDB</h2><input id="key" type="password" value="${esc(key)}" placeholder="Pega aquí tu clave">
@@ -209,7 +214,7 @@ async function open(id,season,dt='info',keep=false){
     }else{
       const cast=(t.credits?.cast||[]).slice(0,12);
       h+=`<div class="hero"><img src="${t.backdrop_path?`https://image.tmdb.org/t/p/w780${t.backdrop_path}`:poster(i.p)}" alt=""><div class="shade"></div><div class="meta"><div class="head"><h1>${esc(i.n)}</h1>${t.vote_average?`<span class="badge">★ ${t.vote_average.toFixed(1)}</span>`:''}</div><small>${esc(meta)}${genres?' · '+esc(genres):''}</small></div></div>
-      <p><select id="addsel" class="main addbtn" data-addsel="${id}" aria-label="Añadir a una lista"><option value="">${db.items[id]?.cine?'✓ Vista en el cine 🍿':db.items[id]?'✓ En '+((db.items[id].shelf||(Object.keys(db.seen).some(k=>k.split('_')[0]==id)?'vistas':'deseadas'))=='vistas'?'Vistas':'Deseadas'):'+ Añadir'}</option><option value="vistas">Vista</option>${i.type=='movie'?'<option value="cine">Vista en el cine 🍿</option>':''}<option value="deseadas">Deseadas</option>${db.items[id]?'<option value="quitar">Quitar de la biblioteca</option>':''}</select></p>
+      <p><select id="addsel" class="main addbtn" data-addsel="${id}" aria-label="Añadir a una lista"><option value="">${db.items[id]?.cine?'✓ Vista en el cine 🍿':db.items[id]?'✓ En '+((db.items[id].shelf||(Object.keys(db.seen).some(k=>k.split('_')[0]==id)?'vistas':'deseadas'))=='vistas'?'Vistas':'Deseadas'):'+ Añadir'}</option><option value="vistas">Vista</option>${i.type=='movie'?'<option value="cine">Vista en el cine 🍿</option>':''}<option value="deseadas">Deseadas</option>${db.items[id]?'<option value="quitar">Quitar de la biblioteca</option>':''}</select></p><div id="dateask"></div>${db.items[id]&&(db.items[id].cine||db.items[id].shelf=='vistas'||Object.keys(db.seen).some(k=>k.split('_')[0]==id))?`<button class="again" id="againbtn" data-again="${id}">↻ Vista otra vez</button>`:''}
       <p class="overview">${esc(t.overview||'Sin descripción disponible.')}</p>
       <div id="prov"></div>
       ${cast.length?`<h2>Reparto</h2><div class="cast">${cast.map(c=>`<button data-actor="${c.id}" data-from="${id}"><img src="${c.profile_path?`https://image.tmdb.org/t/p/w185${c.profile_path}`:poster(null)}" alt=""><b>${esc(c.name)}</b><br><small>${esc(c.character||'')}</small></button>`).join('')}</div>`:''}`;
@@ -238,12 +243,17 @@ async function actor(pid,from){
         return `<button data-open="${i.id}"><img src="${poster(x.poster_path)}" alt=""><span><b>${esc(i.n)}</b><br><small>${date.slice(0,4)||'Sin fecha'} · ${x.media_type=='tv'?'Serie':'Película'}${x.vote_average?' · ★ '+x.vote_average.toFixed(1):''}${chars.length?'<br>'+esc(chars.join(', ')):''}</small></span></button>`}).join('')}</div>`;
   }catch(x){app.innerHTML=`<button class="backbtn" data-open="${from}">← Volver</button><p>${esc(x.message)}</p>`}
 }
+let pending=null;
+function askDate(id,mode,v){pending={id,mode,v};const box=$('#dateask');if(!box)return;
+  box.innerHTML=`<div class="dateask"><b>¿Cuándo la viste?</b><input id="askdate" type="date" value="${iso(new Date())}" max="${iso(new Date())}"><div class="row"><button class="main" data-savedate="1">Guardar</button><button data-canceldate="1">Cancelar</button></div></div>`;
+  box.scrollIntoView({block:'nearest',behavior:'smooth'})}
 document.onchange=e=>{const s=e.target.closest('[data-addsel]');if(!s||!s.value)return;const id=s.dataset.addsel,v=s.value;
   if(v=='quitar'){if(!confirm('¿Quitarla de tu biblioteca y borrar su historial?')){s.value='';return}found[id]=db.items[id];delete db.items[id];for(const k in db.seen)if(k.split('_')[0]==id)delete db.seen[k];save();s.options[0].textContent='+ Añadir';s.querySelector('[value=quitar]')?.remove()}
-  else{db.items[id]??=found[id];db.items[id].shelf=v=='deseadas'?'deseadas':'vistas';db.items[id].cine=v=='cine';
-    if(db.items[id].type=='movie'){if(v!='deseadas')db.seen[id]??=[iso(new Date())];else delete db.seen[id]}
-    save();s.options[0].textContent=(v=='cine'?'✓ Vista en el cine 🍿':'✓ En '+(v=='vistas'?'Vistas':'Deseadas'));
+  else if(v=='deseadas'){db.items[id]??=found[id];db.items[id].shelf='deseadas';db.items[id].cine=false;
+    if(db.items[id].type=='movie')delete db.seen[id];
+    save();s.options[0].textContent='✓ En Deseadas';$('#againbtn')?.remove();$('#dateask').innerHTML='';
     if(!s.querySelector('[value=quitar]'))s.add(new Option('Quitar de la biblioteca','quitar'))}
+  else askDate(id,'add',v);
   s.value=''};
 document.onclick=e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
@@ -252,6 +262,17 @@ document.onclick=e=>{
   else if(d.kind){kind=d.kind;views.inicio()}
   else if(d.type){f.t=d.type;f.genre='';views.buscar()}
   else if(d.shelf){shelf=d.shelf;views.biblio()}
+  else if(d.again)askDate(d.again,'again');
+  else if(d.canceldate){pending=null;$('#dateask').innerHTML=''}
+  else if(d.savedate&&pending){const {id,mode,v}=pending,date=$('#askdate')?.value||iso(new Date());pending=null;
+    db.items[id]??=found[id];
+    if(mode=='add'){db.items[id].shelf='vistas';db.items[id].cine=v=='cine'}
+    db.seen[id]??=[];if(mode=='again'||!db.seen[id].includes(date))db.seen[id].push(date);
+    save();
+    const s=$('#addsel');if(s){s.options[0].textContent=db.items[id].cine?'✓ Vista en el cine 🍿':'✓ En Vistas';
+      if(!s.querySelector('[value=quitar]'))s.add(new Option('Quitar de la biblioteca','quitar'))}
+    if(!$('#againbtn'))$('#dateask').insertAdjacentHTML('afterend',`<button class="again" id="againbtn" data-again="${id}">↻ Vista otra vez</button>`);
+    $('#dateask').innerHTML=`<p>✓ Apuntada el ${date.split('-').reverse().join('/')}${mode=='again'?' otra vez':''}.</p>`}
   else if(d.actor)actor(d.actor,d.from);
   else if(d.dtab)open(d.id,undefined,d.dtab);
   else if(d.open){if(tab!='buscar')when=iso(new Date());open(d.open)}

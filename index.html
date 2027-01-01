@@ -173,6 +173,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 let db=load('watchlog',{items:{},seen:{}}),key=load('wl_key',''),tab='inicio',kind='tv',shelf='vistas',f={t:'tv',sort:'popular',genre:'',provider:'',year:''},month=new Date(),sel=iso(new Date()),when=sel;
+try{const cal=JSON.parse(localStorage.getItem('watchlog-cal')||'null');if(cal){month=new Date(cal.m);sel=cal.s;when=sel}}catch{}
+const saveCal=()=>{try{localStorage.setItem('watchlog-cal',JSON.stringify({m:month.toISOString(),s:sel}))}catch{}};
 const save=()=>{try{localStorage.setItem('watchlog',JSON.stringify(db))}catch{alert('No se ha podido guardar. Descarga una copia en Perfil.')}};
 async function api(path,q={}){
   const u=new URL('https://api.themoviedb.org/3'+path);
@@ -195,7 +197,7 @@ const views={
     try{const an={with_genres:16,with_original_language:'ja',sort_by:'popularity.desc'};
     const [tr,pm,ps,pa]=await Promise.all([api('/trending/all/week'),api('/movie/popular'),api('/tv/popular'),api('/discover/tv',an)]);
     if(tab=='inicio')$('#home').innerHTML=`<h2>En tendencia</h2>${stripAll(tr)}<h2>Populares - Películas</h2>${strip(pm,'movie')}<h2>Populares - Series</h2>${strip(ps,'tv')}<h2>Populares - Anime</h2>${strip(pa,'tv')}<p><button data-tab="proximos">Ver mis próximos episodios</button></p>`}catch(x){if($('#home'))$('#home').textContent=x.message}},
-  async buscar(){const t=f.t,y=scrollY;app.innerHTML=`<h1>Descubrir</h1><input id="q" type="search" placeholder="Busca y pulsa Intro"><div class="seg">${[['tv','Series'],['movie','Películas']].map(([v,n])=>`<button class="${v==t?'on':''}" data-type="${v}">${n}</button>`).join('')}</div><div id="fil">Cargando filtros…</div><div id="res">Cargando…</div>`;
+  async buscar(){const t=f.t,y=discScroll;app.innerHTML=`<h1>Descubrir</h1><input id="q" type="search" placeholder="Busca y pulsa Intro" value="${esc(discQ)}"><div class="seg">${[['tv','Series'],['movie','Películas']].map(([v,n])=>`<button class="${v==t?'on':''}" data-type="${v}">${n}</button>`).join('')}</div><div id="fil">Cargando filtros…</div><div id="res">Cargando…</div>`;
     let page=1,loading=false,more=false;const shown=new Set();
     const show=(l,append)=>{let items=l.filter(x=>x.media_type!='person').map(x=>item(x,x.media_type||t)).filter(i=>!shown.has(i.id));items.forEach(i=>{found[i.id]=i;shown.add(i.id)});
       if(append){$('#res .grid')?.insertAdjacentHTML('beforeend',items.map(card).join(''))}
@@ -216,8 +218,8 @@ const views={
         +row('Género','genre',[['','Todos'],...g.genres.map(x=>[x.id,x.name])])
         +row('Plataforma','provider',[['','Todas'],...provs.map(x=>[x.provider_id,x.provider_name.replace('Amazon Prime Video','Prime Video').replace('Disney Plus','Disney+')])])
         +row('Año','year',[['','Todos'],...Array.from({length:60},(_,n)=>{const Y=new Date().getFullYear()-n;return[Y,Y]})])+'</div>';
-      document.querySelectorAll('[data-f]').forEach(e=>e.onchange=()=>{f[e.dataset.f]=e.value;views.buscar()});
-      $('#q').onchange=()=>run();run();scrollTo(0,y)}catch(x){$('#res').textContent=x.message}},
+      document.querySelectorAll('[data-f]').forEach(e=>e.onchange=()=>{f[e.dataset.f]=e.value;discScroll=0;views.buscar()});
+      $('#q').onchange=()=>{discQ=$('#q').value;discScroll=0;run()};run().then(()=>scrollTo(0,y))}catch(x){$('#res').textContent=x.message}},
   biblio(){const groups={},last=id=>Object.entries(db.seen).filter(([k])=>k.split('_')[0]==id).flatMap(a=>a[1]).sort().pop();
     for(const i of Object.values(db.items)){const d=last(i.id),vista=i.shelf?i.shelf=='vistas':!!d;if(vista!=(shelf=='vistas'))continue;
       const seasons=vista&&i.type=='tv'?Object.entries(i.seasonDates||{}):[];
@@ -269,9 +271,9 @@ const views={
 };
 const ic=p=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`;
 const I={inicio:'M3 11l9-8 9 8v10H3z',buscar:'M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4',diario:'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',biblio:'M12 20S3 14 3 8a4.500 4.500 0 019-2 4.500 4.500 0 019 2c0 6-9 12-9 12z',perfil:'M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c1-8 15-8 16 0'};
-let navLock=false,lastNav='',posterOpts=[];
+let navLock=false,lastNav='',posterOpts=[],discQ='',discScroll=0;
 const pushNav=s=>{const k=JSON.stringify(s);if(navLock||k==lastNav)return;lastNav=k;try{history.pushState(s,'')}catch{}};
-function go(t,push=true){tab=t;if(push)pushNav({v:t});$('#nav').innerHTML=[['inicio','Inicio'],['buscar','Descubrir'],['diario','Diario'],['biblio','Biblioteca'],['perfil','Perfil']].map(([k,n])=>`<button data-tab="${k}" class="${k==t?'cur':''}">${ic(I[k])}<br>${n}</button>`).join('');views[t]()}
+function go(t,push=true){tab=t;if(push)pushNav({v:t});$('#nav').innerHTML=[['inicio','Inicio'],['buscar','Descubrir'],['diario','Diario'],['biblio','Biblioteca'],['perfil','Perfil']].map(([k,n])=>`<button data-tab="${k}" class="${k==t?'cur':''}">${ic(I[k])}<br>${n}</button>`).join('');views[t]();if(t!='buscar'){scrollTo(0,0);requestAnimationFrame(()=>scrollTo(0,0))}}
 const pills=(a,o,cur)=>`<div class="pills">${o.map(([v,n])=>`<button class="pill ${v==cur?'on':''}" data-${a}="${v}">${n}</button>`).join('')}</div>`;
 const strip=(r,t)=>{const l=r.results.map(x=>item(x,t));l.forEach(i=>found[i.id]=i);return cards(l).replace('class="grid"','class="strip"')};
 const stripAll=r=>{const l=r.results.filter(x=>x.media_type=='tv'||x.media_type=='movie').map(x=>item(x,x.media_type));l.forEach(i=>found[i.id]=i);return cards(l).replace('class="grid"','class="strip"')};
@@ -279,7 +281,7 @@ async function providers(i){try{const r=(await api(`/${i.type}/${i.tid}/watch/pr
   if($('#prov'))$('#prov').innerHTML=p.length?`<h2>Dónde verlo</h2><div class="prov">${p.map(x=>`<img src="https://image.tmdb.org/t/p/w92${x.logo_path}" alt="${esc(x.provider_name)}" title="${esc(x.provider_name)}">`).join('')}</div><small>Datos de JustWatch</small>`:''}catch{}}
 function toggle(k){const d=db.seen[k]||[];db.seen[k]=d.includes(when)?d.filter(x=>x!=when):[...d,when];if(!db.seen[k].length)delete db.seen[k];save()}
 async function open(id,season,dt='info',keep=false){
-  const i=db.items[id]||found[id],y=keep?scrollY:0;tab='ficha';if(!keep)pushNav({v:'ficha',id,dt});
+  const i=db.items[id]||found[id],y=keep?scrollY:0;if(tab=='buscar'){discScroll=scrollY;discQ=$('#q')?.value||discQ}tab='ficha';if(!keep)pushNav({v:'ficha',id,dt});
   if(!keep){app.innerHTML='<p>Cargando…</p>';scrollTo(0,0)}
   try{
     const t=await api(`/${i.type}/${i.tid}`,{append_to_response:'credits,similar,images',include_image_language:'es,en,null'});
@@ -387,7 +389,7 @@ document.onclick=e=>{
   if(d.tab){if(d.tab=='buscar')when=iso(new Date());go(d.tab)}
   else if(d.log){when=sel;go('buscar')}
   else if(d.kind){kind=d.kind;views.inicio()}
-  else if(d.type){f.t=d.type;f.genre='';views.buscar()}
+  else if(d.type){f.t=d.type;f.genre='';discScroll=0;views.buscar()}
   else if(d.shelf){shelf=d.shelf;views.biblio()}
   else if(d.rate){const id=d.id,n=+d.rate;
     if(db.items[id]?.shelf=='vistas'||db.items[id]?.cine||Object.keys(db.seen).some(k=>k.split('_')[0]==id)){db.items[id].rating=db.items[id].rating==n?0:n;save();
@@ -465,9 +467,9 @@ document.onclick=e=>{
   else if(d.pickmonth)openPick();
   else if(d.closeday)views.diario();
   else if(d.closepick){const p=$('#pick');if(p)p.innerHTML=''}
-  else if(d.monthjump){month=new Date(pickYear,+d.monthjump,1);sel=iso(month);views.diario()}
-  else if(d.month){month=new Date(month.getFullYear(),month.getMonth()+ +d.month,1);views.diario()}
-  else if(d.day){sel=d.day;views.diario()}
+  else if(d.monthjump){month=new Date(pickYear,+d.monthjump,1);sel=iso(month);saveCal();views.diario()}
+  else if(d.month){month=new Date(month.getFullYear(),month.getMonth()+ +d.month,1);saveCal();views.diario()}
+  else if(d.day){sel=d.day;saveCal();views.diario()}
   else if(d.del){db.seen[d.del]=db.seen[d.del].filter(x=>x!=sel);if(!db.seen[d.del].length)delete db.seen[d.del];
     const id=d.del.split('_')[0],it=db.items[id];
     if(it){it.cineDates=(it.cineDates||[]).filter(x=>x!=sel);it.finalDates=(it.finalDates||[]).filter(x=>x!=sel);

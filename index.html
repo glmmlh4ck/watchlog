@@ -136,6 +136,11 @@ select.addbtn{text-align:center;appearance:none;-webkit-appearance:none;cursor:p
 .rategrid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:6px 0 4px}
 .rategrid button{padding:16px 0;border-radius:16px;font-size:19px;font-weight:800}
 .rategrid button.on{background:#facc15;color:#17122b;border-color:#facc15}
+.datemodes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}
+.datemodes button{padding:12px 4px;border-radius:14px;font-weight:700;font-size:14px}
+.datemodes button.on{background:var(--green);color:#fff;border-color:transparent}
+#datefields input,#datefields select{width:100%;padding:16px;border-radius:16px;text-align:center}
+#datefields p{color:var(--muted);text-align:center;margin:8px 0}
 </style>
 </head>
 <body>
@@ -321,8 +326,17 @@ function openPick(){const box=$('#pick');if(!box)return;pickYear=month.getFullYe
   <div class="months">${names.map((n,m)=>`<button data-monthjump="${m}" class="${pickYear==month.getFullYear()&&m==month.getMonth()?'on':''}">${n}</button>`).join('')}</div></div></div>`;
   $('#pickyear').onchange=e=>{pickYear=+e.target.value;
     document.querySelectorAll('[data-monthjump]').forEach(b=>b.classList.toggle('on',pickYear==month.getFullYear()&&+b.dataset.monthjump==month.getMonth()))}}
-function askDate(id,mode,v,rating){pending={id,mode,v,rating};const box=$('#dateask');if(!box)return;
-  box.innerHTML=`<div class="modal" data-canceldate="1"><div class="sheet"><b>¿Cuándo la viste?</b><input id="askdate" type="date" value="${iso(new Date())}" max="${iso(new Date())}"><div class="row"><button class="main" data-savedate="1">Guardar</button><button data-canceldate="1">Cancelar</button></div></div></div>`}
+let datemode='exacta';
+function dateFields(){const now=new Date(),y=now.getFullYear();
+  if(datemode=='mes')return `<input id="askmonth" type="month" value="${iso(now).slice(0,7)}" max="${iso(now).slice(0,7)}">`;
+  if(datemode=='ano')return `<select id="askyear">${Array.from({length:y+2-1990},(_,n)=>y+1-n).map(a=>`<option ${a==y?'selected':''}>${a}</option>`).join('')}</select>`;
+  if(datemode=='nose')return `<p>Sin fecha, no pasa nada.</p>`;
+  return `<input id="askdate" type="date" value="${iso(now)}" max="${iso(now)}">`}
+function askDate(id,mode,v,rating){pending={id,mode,v,rating};datemode='exacta';const box=$('#dateask');if(!box)return;
+  box.innerHTML=`<div class="modal"><div class="sheet"><b>¿Cuándo la viste?</b>
+  <div class="datemodes">${[['exacta','Fecha'],['mes','Mes y año'],['ano','Año'],['nose','No lo sé']].map(([m,l])=>`<button data-datemode="${m}" class="${m==datemode?'on':''}">${l}</button>`).join('')}</div>
+  <div id="datefields">${dateFields()}</div>
+  <div class="row"><button class="main" data-savedate="1">Guardar</button><button data-canceldate="1">Cancelar</button></div></div></div>`}
 document.onchange=e=>{
   if(e.target.id=='ratesel'||e.target.id=='dayratesel'){const it=db.items[e.target.dataset.id];
     if(it&&seenTitle(e.target.dataset.id)){if(e.target.value)it.rating=+e.target.value;else delete it.rating;save();
@@ -348,8 +362,13 @@ document.onclick=e=>{
       document.querySelectorAll('[data-rate]').forEach(b=>b.classList.toggle('on',db.items[id].rating>=+b.dataset.rate));
       $('#ratelabel').textContent=db.items[id].rating?db.items[id].rating+'/10':'Sin nota'}}
   else if(d.again)askDate(d.again,'again');
+  else if(d.datemode){datemode=d.datemode;
+    document.querySelectorAll('[data-datemode]').forEach(b=>b.classList.toggle('on',b.dataset.datemode==datemode));
+    const f=$('#datefields');if(f)f.innerHTML=dateFields()}
   else if(d.canceldate){pending=null;$('#dateask').innerHTML=''}
-  else if(d.savedate&&pending){const {id,mode,v,rating}=pending,date=$('#askdate')?.value||iso(new Date());pending=null;
+  else if(d.savedate&&pending){const {id,mode,v,rating}=pending,
+      date=datemode=='mes'?($('#askmonth')?.value||''):datemode=='ano'?($('#askyear')?.value||''):datemode=='nose'?'':($('#askdate')?.value||iso(new Date()));
+    pending=null;
     db.items[id]??=found[id];
     if(mode=='add'){db.items[id].shelf='vistas';db.items[id].cine=v=='cine';
       if(v=='cine'){db.items[id].cineDates??=[];if(!db.items[id].cineDates.includes(date))db.items[id].cineDates.push(date)}else db.items[id].cineDates=[]}
@@ -360,7 +379,7 @@ document.onclick=e=>{
       if(!s.querySelector('[value=quitar]'))s.add(new Option('Quitar de la biblioteca','quitar'))}
     if(!$('#againbtn'))$('#dateask').insertAdjacentHTML('afterend',`<button class="again" id="againbtn" data-again="${id}">↻ Vista otra vez</button>`);
     if(!$('.starbtn'))$('#addsel').insertAdjacentHTML('afterend',starBtn(id));
-    $('#dateask').innerHTML=`<div class="toast">✓ Apuntada el ${date.split('-').reverse().join('/')}${mode=='again'?' otra vez':''}.</div>`;
+    $('#dateask').innerHTML=`<div class="toast">✓ Apuntada${date?' el '+date.split('-').reverse().join('/'):' sin fecha'}${mode=='again'?' otra vez':''}.</div>`;
     setTimeout(()=>{if($('#dateask .toast'))$('#dateask').innerHTML=''},2500)}
   else if(d.actor)actor(d.actor,d.from);
   else if(d.dtab)open(d.id,undefined,d.dtab);

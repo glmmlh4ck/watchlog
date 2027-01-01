@@ -156,6 +156,8 @@ select.addbtn{text-align:center;appearance:none;-webkit-appearance:none;cursor:p
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px 12px}
 .sbadge{position:absolute;right:6px;bottom:6px;background:#22c55e;color:#06280f;padding:3px 8px;border-radius:8px;font-weight:900;font-size:13px}
 .urate.up{bottom:34px}
+.seasonrow{display:flex;gap:10px;align-items:center;margin-top:10px}
+.seasonrow .season{margin-top:0;flex:1}
 </style>
 </head>
 <body>
@@ -285,7 +287,7 @@ async function open(id,season,dt='info',keep=false){
       const s=season??t.seasons.find(x=>x.season_number>0)?.season_number??0,lastS=Math.max(0,...t.seasons.filter(x=>x.season_number>0).map(x=>x.season_number));
       for(const x of t.seasons){
         const openS=x.season_number==s;
-        h+=`<button class="season" data-season="${x.season_number}" data-cur="${s}" data-id="${id}"><b>${x.season_number==0?'Especiales':'Temporada '+x.season_number}</b><small>${x.episode_count} episodios ${openS?'⌃':'⌄'}</small></button>`;
+        h+=`<div class="seasonrow"><button class="season" data-season="${x.season_number}" data-cur="${s}" data-id="${id}"><b>${x.season_number==0?'Especiales':'Temporada '+x.season_number}</b><small>${x.episode_count} episodios ${openS?'⌃':'⌄'}</small></button><button class="eye ${db.items[id]?.seasonDates?.[x.season_number]?'on':''}" data-seasonall="${x.season_number}" data-id="${id}" data-last="${lastS}" aria-label="Marcar temporada vista">${ic('M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6zM12 9a3 3 0 100 6 3 3 0 000-6z')}</button></div>`;
         if(openS){
           const d=await api(`/tv/${i.tid}/season/${s}`);
           const lastE=Math.max(0,...d.episodes.map(x=>x.episode_number));
@@ -414,7 +416,16 @@ document.onclick=e=>{
   else if(d.actor)actor(d.actor,d.from);
   else if(d.dtab)open(d.id,undefined,d.dtab);
   else if(d.open){if(tab!='buscar')when=iso(new Date());open(d.open)}
-  else if(d.season)open(d.id,+d.season==+d.cur?-1:+d.season,'episodios',true);
+  else if(d.seasonall!==undefined){const id=d.id,sn=+d.seasonall;db.items[id]??=found[id];
+      const adding=!db.items[id].seasonDates?.[sn];
+      api(`/tv/${db.items[id].tid}/season/${sn}`).then(sd=>{
+        for(const e of sd.episodes){if(e.air_date&&e.air_date>iso(new Date()))continue;const k=`${id}_${sn}_${e.episode_number}`;
+          if(adding){db.seen[k]??=[];if(!db.seen[k].includes(when))db.seen[k].push(when)}else delete db.seen[k]}
+        db.items[id].seasonDates??={};
+        if(adding&&sn>0)db.items[id].seasonDates[sn]=when;else delete db.items[id].seasonDates[sn];
+        if(sn==+d.last){db.items[id].finalDates=adding?[...new Set([...(db.items[id].finalDates||[]),when])]:(db.items[id].finalDates||[]).filter(x=>x!=when)}
+        save()}).catch(()=>{}).finally(()=>open(id,sn,'episodios',true))}
+    else if(d.season)open(d.id,+d.season==+d.cur?-1:+d.season,'episodios',true);
     else if(d.see){const id=d.id||d.see;db.items[id]??=found[id];const adding=!(db.seen[d.see]||[]).includes(when);toggle(d.see);
     if(d.final){db.items[id].finalDates??=[];db.items[id].finalDates=adding?[...new Set([...db.items[id].finalDates,when])]:db.items[id].finalDates.filter(x=>x!=when);save()}
     if(d.seasonend&&d.s){db.items[id].seasonDates??={};if(adding)db.items[id].seasonDates[d.s]=when;else delete db.items[id].seasonDates[d.s];save()}

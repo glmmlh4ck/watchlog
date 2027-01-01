@@ -155,7 +155,7 @@ select.addbtn{text-align:center;appearance:none;-webkit-appearance:none;cursor:p
 .prov img{border-radius:12px}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px 12px}
 .sbadge{position:absolute;right:6px;bottom:6px;background:#22c55e;color:#06280f;padding:3px 8px;border-radius:8px;font-weight:900;font-size:13px}
-.urate.up{bottom:34px}
+.sbadge.up{bottom:34px}
 .seasonrow{display:flex;gap:10px;align-items:center;margin-top:10px}
 .seasonrow .season{margin-top:0;flex:1}
 .posters{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-height:60vh;overflow-y:auto;margin-top:14px}
@@ -189,7 +189,7 @@ const poster=p=>p?`https://image.tmdb.org/t/p/w185${p}`:'data:image/gif;base64,R
 function item(x,type){const id=type+x.id;return {id,tid:x.id,type,n:x.name||x.title,p:x.poster_path,y:(x.first_air_date||x.release_date||'').slice(0,4),v:x.vote_average,a:iso(new Date())}}
 const card=i=>`<button class="item" data-open="${i.id}"><span class="poster"><img src="${poster(i.p)}" alt="">${i.v?`<span class="rate">★ ${i.v.toFixed(1)}</span>`:''}${db.items[i.id]?.cine?'<span class="cine">🍿</span>':''}${db.items[i.id]?.rating?`<span class="urate">★ ${db.items[i.id].rating}</span>`:''}</span><div>${esc(i.n)}</div><small>${i.y||''}</small></button>`;
 const cards=list=>`<div class="grid">${list.map(card).join('')}</div>`;
-const posterCard=(i,d,season)=>`<button class="item" data-open="${i.id}" aria-label="${esc(i.n)}"><span class="poster"><img src="${poster(i.p)}" alt="">${i.v?`<span class="rate">★ ${i.v.toFixed(1)}</span>`:''}${(d?(db.items[i.id]?.cineDates||[]).includes(d):db.items[i.id]?.cine)?'<span class="cine">🍿</span>':''}${db.items[i.id]?.rating?`<span class="urate ${season?'up':''}">★ ${db.items[i.id].rating}</span>`:''}${season?`<span class="sbadge">T${season}</span>`:''}</span></button>`;
+const posterCard=(i,d,season)=>`<button class="item" data-open="${i.id}" aria-label="${esc(i.n)}"><span class="poster"><img src="${poster(i.p)}" alt="">${i.v?`<span class="rate">★ ${i.v.toFixed(1)}</span>`:''}${(d?(db.items[i.id]?.cineDates||[]).includes(d):db.items[i.id]?.cine)?'<span class="cine">🍿</span>':''}${db.items[i.id]?.rating?`<span class="urate">★ ${db.items[i.id].rating}</span>`:''}${season?`<span class="sbadge ${db.items[i.id]?.rating?'up':''}">T${season}</span>`:''}</span></button>`;
 const rowCards=list=>`<div class="grid3">${list.map(x=>posterCard(x.i,x.d,x.season)).join('')}</div>`;
 let found={};
 const views={

@@ -85,10 +85,10 @@ function item(x,type){const id=type+x.id;return {id,tid:x.id,type,n:x.name||x.ti
 const cards=list=>`<div class="grid">${list.map(i=>`<button class="item" data-open="${i.id}"><img src="${poster(i.p)}" alt=""><div>${esc(i.n)}</div><small>${i.v?'★ '+i.v.toFixed(1)+' ':''}${i.y||''}</small></button>`).join('')}</div>`;
 let found={};
 const views={
-  async inicio(){app.innerHTML=`<div class="head"><h1>Hola,<br>¿qué vemos hoy?</h1><span><button data-tab="buscar" aria-label="Buscar">${ic(I.buscar)}</button><button data-tab="perfil" aria-label="Perfil">${ic(I.perfil)}</button></span></div>`+pills('kind',[['tv','Series'],['movie','Películas'],['anime','Anime']],kind)+'<div id="home">Cargando…</div>';
-    const k=kind,t=k=='movie'?'movie':'tv',an={with_genres:16,with_original_language:'ja',sort_by:'popularity.desc'};
-    try{const [a,b]=await Promise.all(k=='anime'?[api('/discover/tv',an),api('/discover/tv',{...an,'air_date.gte':iso(new Date(Date.now()-6048e5))})]:[api(`/${t}/popular`),api(`/trending/${t}/week`)]);
-    if(tab=='inicio'&&k==kind)$('#home').innerHTML=`<div class="sec"><h2>Populares</h2><button data-tab="buscar">Ver todo</button></div>${strip(a,t)}<h2>Tendencia esta semana</h2>${strip(b,t)}<p><button data-tab="proximos">Ver mis próximos episodios</button></p>`}catch(x){if($('#home'))$('#home').textContent=x.message}},
+  async inicio(){app.innerHTML=`<div class="head"><h1>Hola,<br>¿qué vemos hoy?</h1><span><button data-tab="buscar" aria-label="Buscar">${ic(I.buscar)}</button><button data-tab="perfil" aria-label="Perfil">${ic(I.perfil)}</button></span></div><div id="home">Cargando…</div>`;
+    try{const an={with_genres:16,with_original_language:'ja',sort_by:'popularity.desc'};
+    const [tr,pm,ps,pa]=await Promise.all([api('/trending/all/week'),api('/movie/popular'),api('/tv/popular'),api('/discover/tv',an)]);
+    if(tab=='inicio')$('#home').innerHTML=`<h2>En tendencia</h2>${stripAll(tr)}<h2>Populares - Películas</h2>${strip(pm,'movie')}<h2>Populares - Series</h2>${strip(ps,'tv')}<h2>Populares - Anime</h2>${strip(pa,'tv')}<p><button data-tab="proximos">Ver mis próximos episodios</button></p>`}catch(x){if($('#home'))$('#home').textContent=x.message}},
   async buscar(){const t=f.t;app.innerHTML=`<h1>Descubrir</h1><input id="q" type="search" placeholder="Busca y pulsa Intro">${pills('type',[['tv','Series'],['movie','Películas']],t)}<div class="pills" id="fil"></div><div id="res">Cargando…</div>`;
     const show=l=>{const items=l.filter(x=>x.media_type!='person').map(x=>item(x,x.media_type||t));items.forEach(i=>found[i.id]=i);$('#res').innerHTML=items.length?cards(items):'Sin resultados.'};
     const run=async()=>{const q=$('#q').value.trim(),p={sort_by:f.sort,'vote_count.gte':100};
@@ -139,6 +139,7 @@ const I={inicio:'M3 11l9-8 9 8v10H3z',buscar:'M11 4a7 7 0 100 14 7 7 0 000-14zM2
 function go(t){tab=t;$('#nav').innerHTML=[['inicio','Inicio'],['buscar','Descubrir'],['diario','Diario'],['biblio','Biblioteca'],['perfil','Perfil']].map(([k,n])=>`<button data-tab="${k}" class="${k==t?'cur':''}">${ic(I[k])}<br>${n}</button>`).join('');views[t]()}
 const pills=(a,o,cur)=>`<div class="pills">${o.map(([v,n])=>`<button class="pill ${v==cur?'on':''}" data-${a}="${v}">${n}</button>`).join('')}</div>`;
 const strip=(r,t)=>{const l=r.results.map(x=>item(x,t));l.forEach(i=>found[i.id]=i);return cards(l).replace('class="grid"','class="strip"')};
+const stripAll=r=>{const l=r.results.filter(x=>x.media_type=='tv'||x.media_type=='movie').map(x=>item(x,x.media_type));l.forEach(i=>found[i.id]=i);return cards(l).replace('class="grid"','class="strip"')};
 async function providers(i){try{const r=(await api(`/${i.type}/${i.tid}/watch/providers`)).results.ES,p=[...(r?.flatrate||[]),...(r?.rent||[]),...(r?.buy||[])].filter((x,n,a)=>a.findIndex(y=>y.provider_id==x.provider_id)==n);
   if($('#prov'))$('#prov').innerHTML=p.length?`<h2>Dónde verlo</h2><div class="prov">${p.map(x=>`<span><img src="https://image.tmdb.org/t/p/w92${x.logo_path}" alt=""><small>${esc(x.provider_name)}</small></span>`).join('')}</div><small>Datos de JustWatch</small>`:''}catch{}}
 function toggle(k){const d=db.seen[k]||[];db.seen[k]=d.includes(when)?d.filter(x=>x!=when):[...d,when];if(!db.seen[k].length)delete db.seen[k];save()}

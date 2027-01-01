@@ -148,6 +148,10 @@ select.addbtn{text-align:center;appearance:none;-webkit-appearance:none;cursor:p
 .cinetoggle{width:100%;padding:15px;border-radius:16px;font-weight:800;margin-top:12px}
 .cinetoggle.on{background:#8b5cf6;color:#fff;border-color:#8b5cf6}
 .seencount{color:var(--muted);font-weight:700;margin:12px 2px 0}
+.rowstrip{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+.rowstrip::-webkit-scrollbar{display:none}
+.rowstrip .item{flex:0 0 112px;width:112px}
+.prov img{border-radius:12px}
 </style>
 </head>
 <body>
@@ -173,6 +177,7 @@ const poster=p=>p?`https://image.tmdb.org/t/p/w185${p}`:'data:image/gif;base64,R
 function item(x,type){const id=type+x.id;return {id,tid:x.id,type,n:x.name||x.title,p:x.poster_path,y:(x.first_air_date||x.release_date||'').slice(0,4),v:x.vote_average,a:iso(new Date())}}
 const card=i=>`<button class="item" data-open="${i.id}"><span class="poster"><img src="${poster(i.p)}" alt="">${i.v?`<span class="rate">★ ${i.v.toFixed(1)}</span>`:''}${db.items[i.id]?.cine?'<span class="cine">🍿</span>':''}${db.items[i.id]?.rating?`<span class="urate">★ ${db.items[i.id].rating}</span>`:''}</span><div>${esc(i.n)}</div><small>${i.y||''}</small></button>`;
 const cards=list=>`<div class="grid">${list.map(card).join('')}</div>`;
+const rowCards=list=>`<div class="rowstrip">${list.map(card).join('')}</div>`;
 let found={};
 const views={
   async inicio(){app.innerHTML=`<div class="head"><h1>Hola,<br>¿qué vemos hoy?</h1><span><button data-tab="buscar" aria-label="Buscar">${ic(I.buscar)}</button><button data-tab="perfil" aria-label="Perfil">${ic(I.perfil)}</button></span></div><div id="home">Cargando…</div>`;
@@ -208,7 +213,7 @@ const views={
       ((groups[y]??={})[m]??=[]).push({i,d:d||''})}
     const meses=['','Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
     app.innerHTML='<h1>Biblioteca</h1>'+pills('shelf',[['vistas','Vistas'],['porver','Deseadas']],shelf)+(Object.keys(groups).sort().reverse().map(y=>`<h3>${y}</h3>`+
-      Object.keys(groups[y]).map(Number).sort((a,b)=>a-b).map(m=>`${m?`<h4>${meses[m]}</h4>`:''}${cards(groups[y][m].sort((a,b)=>a.d.localeCompare(b.d)).map(x=>x.i))}`).join('')).join('')||'<p>Aún no hay nada aquí. Pulsa + para añadir.</p>')},
+      Object.keys(groups[y]).map(Number).sort((a,b)=>a-b).map(m=>`${m?`<h4>${meses[m]}</h4>`:''}${rowCards(groups[y][m].sort((a,b)=>a.d.localeCompare(b.d)).map(x=>x.i))}`).join('')).join('')||'<p>Aún no hay nada aquí. Pulsa + para añadir.</p>')},
   async proximos(){app.innerHTML='<h1>Próximos estrenos</h1><p>Cargando…</p>';
     try{const out=[];for(const i of Object.values(db.items).filter(i=>i.type=='tv')){const n=(await api('/tv/'+i.tid)).next_episode_to_air;if(n)out.push({i,n})}
     if(tab!='proximos')return;
@@ -257,7 +262,7 @@ const pills=(a,o,cur)=>`<div class="pills">${o.map(([v,n])=>`<button class="pill
 const strip=(r,t)=>{const l=r.results.map(x=>item(x,t));l.forEach(i=>found[i.id]=i);return cards(l).replace('class="grid"','class="strip"')};
 const stripAll=r=>{const l=r.results.filter(x=>x.media_type=='tv'||x.media_type=='movie').map(x=>item(x,x.media_type));l.forEach(i=>found[i.id]=i);return cards(l).replace('class="grid"','class="strip"')};
 async function providers(i){try{const r=(await api(`/${i.type}/${i.tid}/watch/providers`)).results.ES,p=[...(r?.flatrate||[]),...(r?.rent||[]),...(r?.buy||[])].filter((x,n,a)=>a.findIndex(y=>y.provider_id==x.provider_id)==n);
-  if($('#prov'))$('#prov').innerHTML=p.length?`<h2>Dónde verlo</h2><div class="prov">${p.map(x=>`<span><img src="https://image.tmdb.org/t/p/w92${x.logo_path}" alt=""><small>${esc(x.provider_name)}</small></span>`).join('')}</div><small>Datos de JustWatch</small>`:''}catch{}}
+  if($('#prov'))$('#prov').innerHTML=p.length?`<h2>Dónde verlo</h2><div class="prov">${p.map(x=>`<img src="https://image.tmdb.org/t/p/w92${x.logo_path}" alt="${esc(x.provider_name)}" title="${esc(x.provider_name)}">`).join('')}</div><small>Datos de JustWatch</small>`:''}catch{}}
 function toggle(k){const d=db.seen[k]||[];db.seen[k]=d.includes(when)?d.filter(x=>x!=when):[...d,when];if(!db.seen[k].length)delete db.seen[k];save()}
 async function open(id,season,dt='info',keep=false){
   const i=db.items[id]||found[id],y=keep?scrollY:0;tab='ficha';if(!keep)pushNav({v:'ficha',id,dt});

@@ -278,7 +278,7 @@ async function open(id,season,dt='info',keep=false){
   const i=db.items[id]||found[id],y=keep?scrollY:0;tab='ficha';if(!keep)pushNav({v:'ficha',id,dt});
   if(!keep){app.innerHTML='<p>Cargando…</p>';scrollTo(0,0)}
   try{
-    const t=await api(`/${i.type}/${i.tid}`,{append_to_response:'credits'});
+    const t=await api(`/${i.type}/${i.tid}`,{append_to_response:'credits,similar'});
     const year=(t.first_air_date||t.release_date||'').slice(0,4);
     const meta=[year,i.type=='tv'&&t.number_of_seasons?`${t.number_of_seasons} temporada${t.number_of_seasons>1?'s':''}`:'',i.type=='movie'&&t.runtime?`${t.runtime} min`:''].filter(Boolean).join(' · ');
     const genres=(t.genres||[]).map(g=>g.name).join(' · ');
@@ -302,7 +302,7 @@ async function open(id,season,dt='info',keep=false){
       <div class="addrow"><select id="addsel" class="main addbtn" data-addsel="${id}" aria-label="Añadir a una lista"><option value="">${db.items[id]?.cine?'✓ Vista en el cine 🍿':db.items[id]?'✓ '+((db.items[id].shelf||(Object.keys(db.seen).some(k=>k.split('_')[0]==id)?'vistas':'deseadas'))=='vistas'?'Vista':'Deseada'):'+ Añadir'}</option><option value="vistas">Vista</option>${i.type=='movie'?'<option value="cine">Vista en el cine 🍿</option>':''}<option value="deseadas">Deseadas</option>${db.items[id]?'<option value="quitar">Quitar de la biblioteca</option>':''}</select>${starBtn(id)}</div><div id="dateask"></div><div id="ratesheet"></div>${db.items[id]&&(db.items[id].cine||db.items[id].shelf=='vistas'||Object.keys(db.seen).some(k=>k.split('_')[0]==id))?`<button class="again" id="againbtn" data-again="${id}">↻ Vista otra vez</button><p class="seencount" id="seencount">${seenLabel(id)}</p>`:''}
             <p class="overview">${esc(t.overview||'Sin descripción disponible.')}</p>
       <div id="prov"></div>
-      ${cast.length?`<h2>Reparto</h2><div class="cast">${cast.map(c=>`<button data-actor="${c.id}" data-from="${id}"><img src="${c.profile_path?`https://image.tmdb.org/t/p/w185${c.profile_path}`:poster(null)}" alt=""><b>${esc(c.name)}</b><br><small>${esc(c.character||'')}</small></button>`).join('')}</div>`:''}`;
+      ${cast.length?`<h2>Reparto</h2><div class="cast">${cast.map(c=>`<button data-actor="${c.id}" data-from="${id}"><img src="${c.profile_path?`https://image.tmdb.org/t/p/w185${c.profile_path}`:poster(null)}" alt=""><b>${esc(c.name)}</b><br><small>${esc(c.character||'')}</small></button>`).join('')}</div>`:''}${t.similar?.results?.length?`<h2>Similares</h2>${strip(t.similar,i.type)}`:''}`;
       app.innerHTML=h;providers(i);
     }
     const w=$('#when');if(w)w.onchange=e=>{when=e.target.value||iso(new Date());open(id,season,dt,true)};

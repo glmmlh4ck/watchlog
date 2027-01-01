@@ -99,7 +99,8 @@ async function api(path,q={}){
 }
 const poster=p=>p?`https://image.tmdb.org/t/p/w185${p}`:'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
 function item(x,type){const id=type+x.id;return {id,tid:x.id,type,n:x.name||x.title,p:x.poster_path,y:(x.first_air_date||x.release_date||'').slice(0,4),v:x.vote_average,a:iso(new Date())}}
-const cards=list=>`<div class="grid">${list.map(i=>`<button class="item" data-open="${i.id}"><span class="poster"><img src="${poster(i.p)}" alt="">${i.v?`<span class="rate">★ ${i.v.toFixed(1)}</span>`:''}</span><div>${esc(i.n)}</div><small>${i.y||''}</small></button>`).join('')}</div>`;
+const card=i=>`<button class="item" data-open="${i.id}"><span class="poster"><img src="${poster(i.p)}" alt="">${i.v?`<span class="rate">★ ${i.v.toFixed(1)}</span>`:''}</span><div>${esc(i.n)}</div><small>${i.y||''}</small></button>`;
+const cards=list=>`<div class="grid">${list.map(card).join('')}</div>`;
 let found={};
 const views={
   async inicio(){app.innerHTML=`<div class="head"><h1>Hola,<br>¿qué vemos hoy?</h1><span><button data-tab="buscar" aria-label="Buscar">${ic(I.buscar)}</button><button data-tab="perfil" aria-label="Perfil">${ic(I.perfil)}</button></span></div><div id="home">Cargando…</div>`;
@@ -107,13 +108,19 @@ const views={
     const [tr,pm,ps,pa]=await Promise.all([api('/trending/all/week'),api('/movie/popular'),api('/tv/popular'),api('/discover/tv',an)]);
     if(tab=='inicio')$('#home').innerHTML=`<h2>En tendencia</h2>${stripAll(tr)}<h2>Populares - Películas</h2>${strip(pm,'movie')}<h2>Populares - Series</h2>${strip(ps,'tv')}<h2>Populares - Anime</h2>${strip(pa,'tv')}<p><button data-tab="proximos">Ver mis próximos episodios</button></p>`}catch(x){if($('#home'))$('#home').textContent=x.message}},
   async buscar(){const t=f.t,y=scrollY;app.innerHTML=`<h1>Descubrir</h1><input id="q" type="search" placeholder="Busca y pulsa Intro"><div class="seg">${[['tv','Series'],['movie','Películas']].map(([v,n])=>`<button class="${v==t?'on':''}" data-type="${v}">${n}</button>`).join('')}</div><div id="fil">Cargando filtros…</div><div id="res">Cargando…</div>`;
-    const show=l=>{const items=l.filter(x=>x.media_type!='person').map(x=>item(x,x.media_type||t));items.forEach(i=>found[i.id]=i);$('#res').innerHTML=items.length?cards(items):'Sin resultados.'};
-    const run=async()=>{const q=$('#q').value.trim(),sorts={popular:'popularity.desc',nuevo:t=='tv'?'first_air_date.desc':'primary_release_date.desc',nota:'vote_average.desc',az:t=='tv'?'name.asc':'title.asc'},p={sort_by:sorts[f.sort]||sorts.popular};
+    let page=1,loading=false,more=false;const shown=new Set();
+    const show=(l,append)=>{let items=l.filter(x=>x.media_type!='person').map(x=>item(x,x.media_type||t)).filter(i=>!shown.has(i.id));items.forEach(i=>{found[i.id]=i;shown.add(i.id)});
+      if(append){$('#res .grid')?.insertAdjacentHTML('beforeend',items.map(card).join(''))}
+      else $('#res').innerHTML=(items.length?cards(items):'Sin resultados.')+(more?'<p><button id="more" class="main addbtn">Cargar más</button></p>':'');
+      const b=$('#more');if(b){b.hidden=!more;b.onclick=()=>run(false)}};
+    const run=async(reset=true)=>{if(loading)return;loading=true;if(reset){page=1;shown.clear()}
+      const q=$('#q').value.trim(),sorts={popular:'popularity.desc',nuevo:t=='tv'?'first_air_date.desc':'primary_release_date.desc',nota:'vote_average.desc',az:t=='tv'?'name.asc':'title.asc'},p={sort_by:sorts[f.sort]||sorts.popular,page};
       if(f.sort=='nota')p['vote_count.gte']=200;
       if(f.genre)p.with_genres=f.genre;
       if(f.provider){p.with_watch_providers=f.provider;p.watch_region='ES'}
       if(f.year)p[t=='tv'?'first_air_date_year':'primary_release_year']=f.year;
-      try{show((await(q?api('/search/multi',{query:q}):api('/discover/'+t,p))).results)}catch(x){$('#res').textContent=x.message}};
+      try{const r=await(q?api('/search/multi',{query:q,page}):api('/discover/'+t,p));more=page<r.total_pages;show(r.results,!reset);page++}catch(x){if(reset)$('#res').textContent=x.message}loading=false};
+    onscroll=()=>{if(tab=='buscar'&&more&&!loading&&innerHeight+scrollY>document.body.scrollHeight-600)run(false)};
     try{const [g,pv]=await Promise.all([api(`/genre/${t}/list`),api(`/watch/providers/${t}`,{watch_region:'ES'})]);
       const provs=pv.results.sort((a,b)=>(a.display_priority??99)-(b.display_priority??99)).slice(0,14);
       const row=(label,key,opts)=>`<label>${label}<select data-f="${key}">${opts.map(([v,n])=>`<option value="${v}" ${String(f[key])==String(v)?'selected':''}>${esc(n)}</option>`).join('')}</select></label>`;
@@ -122,7 +129,7 @@ const views={
         +row('Plataforma','provider',[['','Todas'],...provs.map(x=>[x.provider_id,x.provider_name.replace('Amazon Prime Video','Prime Video').replace('Disney Plus','Disney+')])])
         +row('Año','year',[['','Todos'],...Array.from({length:60},(_,n)=>{const Y=new Date().getFullYear()-n;return[Y,Y]})])+'</div>';
       document.querySelectorAll('[data-f]').forEach(e=>e.onchange=()=>{f[e.dataset.f]=e.value;views.buscar()});
-      $('#q').onchange=run;run();scrollTo(0,y)}catch(x){$('#res').textContent=x.message}},
+      $('#q').onchange=()=>run();run();scrollTo(0,y)}catch(x){$('#res').textContent=x.message}},
   biblio(){const groups={},last=id=>Object.entries(db.seen).filter(([k])=>k.split('_')[0]==id).flatMap(a=>a[1]).sort().pop();
     for(const i of Object.values(db.items)){const d=last(i.id),vista=i.shelf?i.shelf=='vistas':!!d;if(vista!=(shelf=='vistas'))continue;(groups[(d?d.slice(0,4):i.y)||'Sin año']??=[]).push(i)}
     app.innerHTML='<h1>Biblioteca</h1>'+pills('shelf',[['vistas','Vistas'],['porver','Deseadas']],shelf)+(Object.keys(groups).sort().reverse().map(y=>`<h3>${y}</h3>${cards(groups[y])}`).join('')||'<p>Aún no hay nada aquí. Pulsa + para añadir.</p>')},

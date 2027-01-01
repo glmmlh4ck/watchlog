@@ -47,9 +47,9 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .badge{background:var(--green);color:#fff;padding:5px 12px;border-radius:20px;font-weight:800;flex:none}
 .addbtn{width:100%;padding:16px;font-size:17px;font-weight:800}
 .overview{color:var(--mute);font-size:16px}
-.cast{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px}
-.cast>div,.cast>button{flex:0 0 104px;width:104px}
-.cast img{display:block;width:104px;height:139px;aspect-ratio:3/4;object-fit:cover;border-radius:16px;margin-bottom:8px}
+.cast{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;align-items:flex-start}
+.cast>div,.cast>button{flex:0 0 104px;width:104px;min-width:104px;max-width:104px}
+.cast img{display:block;width:104px!important;height:139px!important;min-width:104px;max-width:104px;min-height:139px;max-height:139px;aspect-ratio:3/4;object-fit:cover;object-position:top center;border-radius:16px;margin-bottom:8px;flex:none}
 .season{width:100%;display:flex;justify-content:space-between;align-items:center;background:var(--card);border-radius:16px;padding:16px;margin-top:10px;text-align:left}
 .ep{display:flex;gap:12px;align-items:center;padding:10px 2px;border-bottom:1px solid var(--line)}
 .ep img{width:96px;aspect-ratio:16/9;border-radius:10px;flex:none}
@@ -303,7 +303,11 @@ document.onclick=e=>{
     open(id,d.s?+d.s:undefined,d.s?'episodios':'info',true)}
   else if(d.month){month=new Date(month.getFullYear(),month.getMonth()+ +d.month,1);views.diario()}
   else if(d.day){sel=d.day;views.diario()}
-  else if(d.del){db.seen[d.del]=db.seen[d.del].filter(x=>x!=sel);if(!db.seen[d.del].length)delete db.seen[d.del];save();views.diario()}
+  else if(d.del){db.seen[d.del]=db.seen[d.del].filter(x=>x!=sel);if(!db.seen[d.del].length)delete db.seen[d.del];
+    const id=d.del.split('_')[0],it=db.items[id];
+    if(it){it.cineDates=(it.cineDates||[]).filter(x=>x!=sel);it.finalDates=(it.finalDates||[]).filter(x=>x!=sel);
+      if(!Object.keys(db.seen).some(k=>k.split('_')[0]==id)){it.shelf='deseadas';it.cine=false;it.cineDates=[];it.finalDates=[];it.rating=0}}
+    save();views.diario()}
 };
 function parseCSV(t){
   const rows=[];let row=[],c='',q=false;

@@ -386,7 +386,7 @@ document.onchange=e=>{
   s.value=''};
 document.onclick=e=>{
   const b=e.target.closest('button');if(!b){if(e.target.classList?.contains('modal')){pending=null;const da=$('#dateask');if(da)da.innerHTML='';const p=$('#pick');if(p)p.innerHTML='';const rs=$('#ratesheet');if(rs)rs.innerHTML=''}return}const d=b.dataset;
-  if(d.tab){if(d.tab=='buscar')when=iso(new Date());go(d.tab)}
+  if(d.tab){if(d.tab=='buscar')when=iso(new Date());if(d.tab=='diario'){month=new Date();sel=iso(new Date());when=sel;saveCal()}go(d.tab)}
   else if(d.log){when=sel;go('buscar')}
   else if(d.kind){kind=d.kind;views.inicio()}
   else if(d.type){f.t=d.type;f.genre='';discScroll=0;views.buscar()}

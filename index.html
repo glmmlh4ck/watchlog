@@ -287,7 +287,7 @@ const strip=(r,t)=>{const l=r.results.map(x=>item(x,t));l.forEach(i=>found[i.id]
 const stripAll=r=>{const l=r.results.filter(x=>x.media_type=='tv'||x.media_type=='movie').map(x=>item(x,x.media_type));l.forEach(i=>found[i.id]=i);return cards(l).replace('class="grid"','class="strip"')};
 async function providers(i){try{const r=(await api(`/${i.type}/${i.tid}/watch/providers`)).results.ES,p=[...(r?.flatrate||[]),...(r?.rent||[]),...(r?.buy||[])].filter((x,n,a)=>a.findIndex(y=>y.provider_id==x.provider_id)==n);
   if($('#prov'))$('#prov').innerHTML=p.length?`<h2>Dónde verlo</h2><div class="prov">${p.map(x=>`<img src="https://image.tmdb.org/t/p/w92${x.logo_path}" alt="${esc(x.provider_name)}" title="${esc(x.provider_name)}">`).join('')}</div><small>Datos de JustWatch</small>`:''}catch{}}
-function toggle(k){const d=db.seen[k]||[];db.seen[k]=d.includes(when)?d.filter(x=>x!=when):[...d,when];if(!db.seen[k].length)delete db.seen[k];save()}
+function toggle(k){if((db.seen[k]||[]).length)delete db.seen[k];else db.seen[k]=[when];save()}
 async function open(id,season,dt='info',keep=false){
   const i=db.items[id]||found[id],y=keep?scrollY:0;if(tab=='buscar'){discScroll=scrollY;discQ=$('#q')?.value||discQ}tab='ficha';if(!keep)pushNav({v:'ficha',id,dt});
   if(!keep){app.innerHTML='<p>Cargando…</p>';scrollTo(0,0)}
@@ -301,7 +301,7 @@ async function open(id,season,dt='info',keep=false){
       const s=season??t.seasons.find(x=>x.season_number>0)?.season_number??0,lastS=Math.max(0,...t.seasons.filter(x=>x.season_number>0).map(x=>x.season_number));
       for(const x of t.seasons){
         const openS=x.season_number==s;
-        h+=`<div class="seasonrow"><button class="season" data-season="${x.season_number}" data-cur="${s}" data-id="${id}"><b>${x.season_number==0?'Especiales':'Temporada '+x.season_number}</b><small>${x.episode_count} episodios ${openS?'⌃':'⌄'}</small></button><button class="eye ${db.items[id]?.seasonDates?.[x.season_number]?'on':''}" data-seasonall="${x.season_number}" data-id="${id}" data-last="${lastS}" aria-label="Marcar temporada vista">${ic('M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6zM12 9a3 3 0 100 6 3 3 0 000-6z')}</button></div>`;
+        h+=`<div class="seasonrow"><button class="season" data-season="${x.season_number}" data-cur="${s}" data-id="${id}"><b>${x.season_number==0?'Especiales':'Temporada '+x.season_number}</b><small>${x.episode_count} episodios ${openS?'⌃':'⌄'}</small></button><button class="eye ${x.season_number in (db.items[id]?.seasonDates||{})?'on':''}" data-seasonall="${x.season_number}" data-id="${id}" data-last="${lastS}" aria-label="Marcar temporada vista">${ic('M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6zM12 9a3 3 0 100 6 3 3 0 000-6z')}</button></div>`;
         if(openS){
           const d=await api(`/tv/${i.tid}/season/${s}`);
           const lastE=Math.max(0,...d.episodes.map(x=>x.episode_number));
@@ -313,7 +313,7 @@ async function open(id,season,dt='info',keep=false){
     }else{
       const cast=(t.credits?.cast||[]).slice(0,12);
       h+=`<div class="hero"><img src="${t.backdrop_path?`https://image.tmdb.org/t/p/w780${t.backdrop_path}`:poster(i.p)}" alt=""><div class="shade"></div><div class="meta"><div class="head"><h1>${esc(i.n)}</h1>${t.vote_average?`<span class="badge">★ ${t.vote_average.toFixed(1)}</span>`:''}</div><small>${esc(meta)}${genres?' · '+esc(genres):''}</small></div></div>
-      <div class="addrow"><select id="addsel" class="main addbtn" data-addsel="${id}" aria-label="Añadir a una lista"><option value="">${db.items[id]?.cine?'✓ Vista en el cine 🍿':db.items[id]?'✓ '+((db.items[id].shelf||(Object.keys(db.seen).some(k=>k.split('_')[0]==id)?'vistas':'deseadas'))=='vistas'?'Vista':'Deseada'):'+ Añadir'}</option><option value="vistas">Vista</option>${i.type=='movie'?'<option value="cine">Vista en el cine 🍿</option>':''}<option value="deseadas">Deseadas</option>${db.items[id]?'<option value="quitar">Quitar de la biblioteca</option>':''}</select>${starBtn(id)}</div><div id="dateask"></div><div id="ratesheet"></div>${db.items[id]&&(db.items[id].cine||db.items[id].shelf=='vistas'||Object.keys(db.seen).some(k=>k.split('_')[0]==id))?`<button class="again" id="againbtn" data-again="${id}">↻ Vista otra vez</button><p class="seencount" id="seencount">${seenLabel(id)}</p>`:''}
+      <div class="addrow"><select id="addsel" class="main addbtn" data-addsel="${id}" aria-label="Añadir a una lista"><option value="">${db.items[id]?.cine?'✓ Vista en el cine 🍿':db.items[id]?'✓ '+((db.items[id].shelf||(Object.keys(db.seen).some(k=>k.split('_')[0]==id)?'vistas':'deseadas'))=='vistas'?'Vista':'Deseada'):'+ Añadir'}</option><option value="vistas">Vista</option>${i.type=='movie'?'<option value="cine">Vista en el cine 🍿</option>':''}<option value="deseadas">Deseadas</option>${db.items[id]?'<option value="quitar">Quitar de la biblioteca</option>':''}</select>${starBtn(id)}</div><div id="dateask"></div><div id="ratesheet"></div>${seenTitle(id)?`<button class="again" id="againbtn" data-again="${id}">↻ Vista otra vez</button><p class="seencount" id="seencount">${seenLabel(id)}</p>`:''}
             <p class="overview">${esc(t.overview||'Sin descripción disponible.')}</p>
       ${t.images?.posters?.length>1?`<button data-posters="${id}">🖼 Cambiar portada</button>`:''}
       <div id="prov"></div>
@@ -346,7 +346,7 @@ async function actor(pid,from){
 let pending=null,pickYear=new Date().getFullYear();
 const seenCount=id=>(db.seen[id]||[]).length;
 const seenLabel=id=>{const n=seenCount(id);return n?`👁 Vista ${n} ${n==1?'vez':'veces'}`:''};
-const seenTitle=id=>!!db.items[id]&&(db.items[id].cine||db.items[id].shelf=='vistas'||Object.keys(db.seen).some(k=>k.split('_')[0]==id));
+const seenTitle=id=>!!db.items[id]&&db.items[id].shelf!='deseadas'&&(db.items[id].cine||db.items[id].shelf=='vistas'||Object.keys(db.seen).some(k=>k.split('_')[0]==id));
 const starBtn=id=>seenTitle(id)?`<button class="starbtn" data-star="${id}" aria-label="Puntuar">★${db.items[id]?.rating?`<small>${db.items[id].rating}/10</small>`:''}</button>`:'';
 const rateGrid=(id,cur)=>`<div class="rategrid">${Array.from({length:10},(_,n)=>n+1).map(n=>`<button data-ratenum="${n}" data-id="${id}" class="${cur==n?'on':''}" aria-label="Poner un ${n}">${n}</button>`).join('')}</div>`;
 function openRate(id){const box=$('#ratesheet');if(!box)return;const it=db.items[id]||{};
@@ -388,7 +388,7 @@ document.onchange=e=>{
   if(v=='quitar'){if(!confirm('¿Quitarla de tu biblioteca y borrar su historial?')){s.value='';return}found[id]=db.items[id];delete db.items[id];for(const k in db.seen)if(k.split('_')[0]==id)delete db.seen[k];save();s.options[0].textContent='+ Añadir';s.querySelector('[value=quitar]')?.remove()}
   else if(v=='deseadas'){db.items[id]??=found[id];db.items[id].shelf='deseadas';db.items[id].cine=false;db.items[id].cineDates=[];db.items[id].rating=0;
     if(db.items[id].type=='movie')delete db.seen[id];
-    save();s.options[0].textContent='✓ Deseada';$('#againbtn')?.remove();$('#dateask').innerHTML='';
+    save();s.options[0].textContent='✓ Deseada';$('#againbtn')?.remove();$('#seencount')?.remove();$('.starbtn')?.remove();$('#dateask').innerHTML='';
     if(!s.querySelector('[value=quitar]'))s.add(new Option('Quitar de la biblioteca','quitar'))}
   else askDate(id,'add',v);
   s.value=''};
@@ -461,7 +461,7 @@ document.onclick=e=>{
   else if(d.dtab)open(d.id,undefined,d.dtab);
   else if(d.open){if(tab!='buscar')when=iso(new Date());open(d.open)}
   else if(d.seasonall!==undefined){const id=d.id,sn=+d.seasonall;db.items[id]??=found[id];
-      const adding=!db.items[id].seasonDates?.[sn];
+      const adding=!(sn in (db.items[id].seasonDates||{}));
       if(adding)askSeasonFinished(id,sn,+d.last,false)
       else api(`/tv/${db.items[id].tid}/season/${sn}`).then(sd=>{
         for(const e of sd.episodes){if(e.air_date&&e.air_date>iso(new Date()))continue;const k=`${id}_${sn}_${e.episode_number}`;
@@ -473,8 +473,8 @@ document.onclick=e=>{
     else if(d.season)open(d.id,+d.season==+d.cur?-1:+d.season,'episodios',true);
     else if(d.see){const id=d.id||d.see;db.items[id]??=found[id];const adding=!(db.seen[d.see]||[]).length;
     if(d.s&&adding){askDate(id,'episode',d.see);pending.ep={s:+d.s,seasonend:!!d.seasonend,final:!!d.final}}
-    else{toggle(d.see);
-    if(d.final){db.items[id].finalDates??=[];db.items[id].finalDates=adding?[...new Set([...db.items[id].finalDates,when])]:db.items[id].finalDates.filter(x=>x!=when);save()}
+    else{const removed=db.seen[d.see]||[];toggle(d.see);
+    if(d.final){db.items[id].finalDates??=[];db.items[id].finalDates=adding?[...new Set([...db.items[id].finalDates,when])]:db.items[id].finalDates.filter(x=>!removed.includes(x));save()}
     if(d.seasonend&&d.s&&!adding){db.items[id].seasonDates??={};delete db.items[id].seasonDates[d.s];save()}
     open(id,d.s?+d.s:undefined,d.s?'episodios':'info',true)}}
   else if(d.ratenum){const it=db.items[d.id];
